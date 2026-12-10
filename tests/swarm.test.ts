@@ -1,14 +1,14 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { POST } from "@/app/api/swarm/route";
-import { GET as GET_WAREHOUSE, POST as RESET_WAREHOUSE } from "@/app/api/warehouse/route";
+import { GET as GET_WAREHOUSE } from "@/app/api/warehouse/route";
 import { GET as GET_WEATHER } from "@/app/api/weather/route";
 import { demoIntake, ruleBasedTriage } from "@/lib/fallbacks/swarm";
+import { checkRateLimit, resetRateLimits } from "@/lib/rate-limit";
 import { fetchRoadRoute, haversineKm } from "@/lib/routing";
 import { sosIntakeSchema, warehouseInventorySchema } from "@/lib/schemas";
-import { decodeDispatchSms, encodeDispatchSms } from "@/lib/sms-codec";
-import { allocateStock, bengaluruWarehouse, runSwarm } from "@/lib/swarm";
+import { decodeDispatchSms, encodeDispatchSms, inspectDispatchSms } from "@/lib/sms-codec";
+import { allocateStock, chennaiWarehouse, runSwarm, runSwarmBatch } from "@/lib/swarm";
 import type { SmsManifest, Supplies } from "@/lib/types";
-import { resetWarehouseInventory } from "@/lib/warehouse-store";
 
 const generateContent = vi.hoisted(() => vi.fn());
 vi.mock("@google/genai/node", () => ({
@@ -25,7 +25,7 @@ const manifest: SmsManifest = {
   priority: "P1",
 };
 
-function post(body: string, query = "") {
+function post(body: string, query = "?demo=1") {
   return POST(new Request(`http://localhost/api/swarm${query}`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -64,7 +64,7 @@ afterEach(() => {
   vi.unstubAllEnvs();
   vi.unstubAllGlobals();
   generateContent.mockReset();
-  resetWarehouseInventory();
+  resetRateLimits();
 });
 
 describe("Chaos-to-Convoy core", () => {
@@ -79,9 +79,9 @@ describe("Chaos-to-Convoy core", () => {
     expect(sosIntakeSchema.safeParse({
       ...demoIntake, photoDataUrl: "data:image/png;base64,PHNjcmlwdD4=",
     }).success).toBe(false);
-    expect(sosIntakeSchema.safeParse({ ...demoIntake, photoRouteId: "overpass" }).success).toBe(false);
+    expect(sosIntakeSchema.safeParse({ ...demoIntake, photoRouteId: "alternate" }).success).toBe(false);
     expect(warehouseInventorySchema.safeParse({
-      ...bengaluruWarehouse, stock: { ...bengaluruWarehouse.stock, insulinPacks: -1 },
+      ...chennaiWarehouse, stock: { ...chennaiWarehouse.stock, insulinPacks: -1 },
     }).success).toBe(false);
     expect(sosIntakeSchema.parse({ sosText: "ಬೆಳ್ಳಂದೂರು ದೋಣಿ ಬೇಕು" }).routes).toEqual([]);
   });
@@ -94,7 +94,7 @@ describe("Chaos-to-Convoy core", () => {
     expect(response.status).toBe(200);
     expect(await response.json()).toMatchObject({
       mode: "DEMO", vetoes: [{ routeId: "underpass" }],
-      decision: { status: "DISPATCH", routeId: "overpass", manifest: { convoyId: "DEMO-1" } },
+      decision: { status: "DISPATCH", routeId: "alternate", manifest: { convoyId: "DEMO-1" } },
     });
     expect(generateContent).not.toHaveBeenCalled();
   });
@@ -157,16 +157,16 @@ describe("Chaos-to-Convoy core", () => {
       });
     }
     expect(fetchWeather).toHaveBeenCalledWith(
-      expect.objectContaining({ hostname: "api.open-meteo.com", search: expect.stringContaining("latitude=12.9716&longitude=77.5946") }),
+      expect.objectContaining({ hostname: "api.open-meteo.com", search: expect.stringContaining("latitude=13.0827&longitude=80.2707") }),
       expect.objectContaining({ signal: expect.any(AbortSignal) }),
     );
     expect(result.mode).toBe("LIVE");
     expect(result.vetoes.map(({ routeId }) => routeId)).toEqual(["canal", "underpass"]);
     expect(result.decision.auditTrail.map(({ state }) => state)).toEqual(["REPORT", "VETO", "COUNTER_BID", "DISPATCH"]);
-    expect(result.decision).toMatchObject({ status: "DISPATCH", routeId: "overpass" });
+    expect(result.decision).toMatchObject({ status: "DISPATCH", routeId: "alternate" });
     expect(result.decision.auditTrail[3]?.reason).toMatch(/Rejected ineligible route canal/);
     expect(decodeDispatchSms(result.decision.smsPacket ?? "")).toMatchObject({
-      route: "Bellandur via outer ring road",
+      route: "Guindy to Velachery MRTS via Velachery Main Road",
       cargo: { insulinPacks: 1, rescueBoats: 1, foodCrates: 2 },
       warningCodes: ["REROUTE", "WET_ROADS"],
     });
@@ -177,11 +177,11 @@ describe("Chaos-to-Convoy core", () => {
     vi.stubGlobal("fetch", mockWeather(95));
     queueAgentOutput(
       triage, { vetoes: [], reason: "Clear." }, { reason: "Stock is limited." },
-      { routeId: "overpass", reason: "Take the alternate route." },
+      { routeId: "alternate", reason: "Take the alternate route." },
     );
     const result = await runSwarm(demoIntake);
     expect(result.vetoes).toHaveLength(2);
-    expect(result.vetoes.find(({ routeId }) => routeId === "overpass")?.reason).toContain("Severe Bengaluru weather");
+    expect(result.vetoes.find(({ routeId }) => routeId === "alternate")?.reason).toContain("Severe Chennai weather");
     expect(result.decision).toMatchObject({ status: "HOLD", smsPacket: null });
   });
 
@@ -203,34 +203,11 @@ describe("Chaos-to-Convoy core", () => {
     expect(decodeDispatchSms(result.decision.smsPacket ?? "").warningCodes).toEqual(["REROUTE", "WEATHER_UNAVAILABLE"]);
   });
 
-  it("depletes warehouse stock across repeated dispatches until HOLD and restocks cleanly", async () => {
-    vi.stubGlobal("fetch", mockWeather(1));
-    // 1st dispatch consumes 1 insulin, 1 boat, 2 food -> remaining 0/1/1
-    const first = await (await post(JSON.stringify(demoIntake))).json();
-    expect(first.decision.status).toBe("DISPATCH");
-    expect(first.allocation.remaining).toEqual({ insulinPacks: 0, rescueBoats: 1, foodCrates: 1 });
-
-    // 2nd dispatch consumes remaining 1 boat, 1 food -> remaining 0/0/0
-    const second = await (await post(JSON.stringify(demoIntake))).json();
-    expect(second.decision.status).toBe("DISPATCH");
-    expect(second.allocation.cargo).toEqual({ insulinPacks: 0, rescueBoats: 1, foodCrates: 1 });
-    expect(second.allocation.remaining).toEqual({ insulinPacks: 0, rescueBoats: 0, foodCrates: 0 });
-
-    // 3rd dispatch hits zero inventory -> InventoryAgent VETO and DispatchAgent HOLD
-    const third = await (await post(JSON.stringify(demoIntake))).json();
-    expect(third.decision.status).toBe("HOLD");
-    expect(third.decision.smsPacket).toBeNull();
-    expect(third.decision.auditTrail.find((m: { agent: string }) => m.agent === "InventoryAgent")?.state).toBe("VETO");
-
-    // Demo mode does not mutate or depend on live depleted stock
-    const demoRes = await (await post("{}", "?demo=1")).json();
-    expect(demoRes.decision.status).toBe("DISPATCH");
-
-    // Restock resets live warehouse back to 1/2/3
-    const restocked = await (await RESET_WAREHOUSE()).json();
-    expect(restocked.stock).toEqual({ insulinPacks: 1, rescueBoats: 2, foodCrates: 3 });
-    const current = await (await GET_WAREHOUSE()).json();
-    expect(current.stock).toEqual({ insulinPacks: 1, rescueBoats: 2, foodCrates: 3 });
+  it("keeps the assessment and warehouse endpoints protected", async () => {
+    const denied = await post(JSON.stringify(demoIntake), "");
+    expect(denied.status).toBe(401);
+    expect((await GET_WAREHOUSE(new Request("http://localhost/api/warehouse"))).status).toBe(401);
+    expect(generateContent).not.toHaveBeenCalled();
   });
 
   it("safely degrades when Gemini returns malformed JSON or invalid schema", async () => {
@@ -337,7 +314,7 @@ describe("Chaos-to-Convoy core", () => {
         wind_speed_10m: 14,
       },
     })));
-    const okRes = await (await GET_WEATHER()).json();
+    const okRes = await (await GET_WEATHER(new Request("http://localhost/api/weather"))).json();
     expect(okRes).toMatchObject({
       source: "LIVE",
       temperature_2m: 26.5,
@@ -346,7 +323,79 @@ describe("Chaos-to-Convoy core", () => {
     });
 
     vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("Network down")));
-    const failRes = await (await GET_WEATHER()).json();
+    const failRes = await (await GET_WEATHER(new Request("http://localhost/api/weather"))).json();
     expect(failRes).toEqual({ source: "UNAVAILABLE" });
+  });
+
+  it("inspects 7-field GSM-7 SMS anatomy and enforces sliding-window rate limits", () => {
+    const packet = encodeDispatchSms({
+      convoyId: "DEMO-1",
+      route: "Guindy to Velachery MRTS via Velachery Main Road",
+      cargo: { insulinPacks: 1, rescueBoats: 1, foodCrates: 2 },
+      warningCodes: ["REROUTE", "WET_ROADS"],
+      priority: "P1",
+    });
+    const inspected = inspectDispatchSms(packet);
+    expect(inspected.length).toBeLessThanOrEqual(160);
+    expect(inspected.segments.map((s) => s.label)).toEqual([
+      "VER", "CONVOY", "PRI", "WARN", "CARGO", "ROUTE", "CRC16",
+    ]);
+
+    const t0 = 1_700_000_000_000;
+    expect(checkRateLimit("ip-1", 2, 60_000, t0).allowed).toBe(true);
+    expect(checkRateLimit("ip-1", 2, 60_000, t0 + 100).allowed).toBe(true);
+    const blocked = checkRateLimit("ip-1", 2, 60_000, t0 + 200);
+    expect(blocked.allowed).toBe(false);
+    expect(blocked.retryAfterSeconds).toBe(60);
+    expect(checkRateLimit("ip-1", 2, 60_000, t0 + 61_000).allowed).toBe(true);
+  });
+
+  it("surfaces Gemini vision photoFindings and arbitrates P1 ahead of P2 in batch mode", async () => {
+    vi.stubEnv("GEMINI_API_KEY", "test-only");
+    vi.stubGlobal("fetch", mockWeather(61));
+    const validPng = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=";
+    queueAgentOutput(
+      triage,
+      { vetoes: [{ routeId: "underpass", reason: "Submerged ramp." }], reason: "Flooded.", photoFindings: "Waist-deep muddy water blocking subway." },
+      { reason: "Insulin capped at 1." },
+      { routeId: "alternate", reason: "Cleared main road." },
+    );
+    const visionResult = await runSwarm({
+      ...demoIntake,
+      photoDataUrl: validPng,
+      photoRouteId: "underpass",
+    });
+    expect(visionResult.photoFindings).toBe("Waist-deep muddy water blocking subway.");
+    expect(visionResult.decision.auditTrail[1]?.reason).toContain("Waist-deep muddy water");
+
+    const batch = await runSwarmBatch(
+      [
+        {
+          sosText: "Adyar relief camp needs 2 food crates",
+          routes: [{ id: "sp-rd", directions: "Guindy via Sardar Patel Rd", condition: "CLEAR" }],
+        },
+        {
+          sosText: "Velachery avasaram! 1 insulin pack and 1 padagu venum",
+          routes: [{ id: "main-rd", directions: "Guindy via Velachery Main Rd", condition: "CLEAR" }],
+        },
+      ],
+      {
+        demo: true,
+        hubs: [
+          {
+            hubId: "MAA-RELIEF",
+            name: "Guindy relief hub",
+            sector: "Guindy",
+            coords: [13.008, 80.215],
+            role: "PRIMARY",
+            stock: { insulinPacks: 1, rescueBoats: 1, foodCrates: 2 },
+          },
+        ],
+      },
+    );
+    expect(batch.results[0]?.originalIndex).toBe(1);
+    expect(batch.results[0]?.result.triage.priority).toBe("P1");
+    expect(batch.results[0]?.result.allocation.cargo.insulinPacks).toBe(1);
+    expect(batch.results[1]?.originalIndex).toBe(0);
   });
 });

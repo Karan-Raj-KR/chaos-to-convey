@@ -74,3 +74,30 @@ export function decodeDispatchSms(packet: string) {
     ].join("\n"),
   };
 }
+
+export interface SmsFieldSegment {
+  label: string;
+  value: string;
+}
+
+export function inspectDispatchSms(packet: string): {
+  length: number;
+  maxLength: number;
+  segments: SmsFieldSegment[];
+} {
+  decodeDispatchSms(packet);
+  const [format, convoyId, priority, mask, cargo, route, crc] = packet.split(":");
+  return {
+    length: packet.length,
+    maxLength: 160,
+    segments: [
+      { label: "VER", value: format ?? "" },
+      { label: "CONVOY", value: convoyId ?? "" },
+      { label: "PRI", value: priority ?? "" },
+      { label: "WARN", value: mask ?? "" },
+      { label: "CARGO", value: cargo ?? "" },
+      { label: "ROUTE", value: route ?? "" },
+      { label: "CRC16", value: crc ?? "" },
+    ],
+  };
+}

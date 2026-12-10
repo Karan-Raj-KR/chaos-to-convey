@@ -32,3 +32,14 @@
 - [ ] Deploy to Vercel / Google Cloud Run and verify live URL
 - [x] Populate `docs/PITCH.md` for Chaos-to-Convoy (complete 2 timed 90-second dry runs before stage)
 - [x] Sync `README.md`, `docs/ARCHITECTURE.md`, and `docs/PROMPT_LOG.md` with verified implementation
+
+## Chennai citizen-to-responder milestone
+
+- [x] Update the PRD and architecture for citizen intake, scoped coordinator review, and the driver handoff
+- [x] Save Tamil, English, and Tanglish SOS reports before assessment and issue a private tracking link
+- [x] Add Chennai weather, a Guindy warehouse, a Velachery exercise, road review, and a map-centered coordinator console
+- [x] Reserve shared stock atomically, protect live coordinator access, and isolate each Stage Demo exercise
+- [x] Track assignment, departure, delivery, and pending cargo and provide the offline driver SMS decoder
+- [x] Verify the production-rendered demo flow and 21 unit and integration tests, TypeScript, ESLint, and the Next.js production build
+- [x] Harden security headers (`next.config.ts`), rate limiting (`src/lib/rate-limit.ts`), XSS-safe Leaflet popups, and batch priority arbitration (`runSwarmBatch`)
+- [ ] Verify browser interaction visually in Chrome (blocked locally by macOS `DevToolsActivePort` `EPERM`) and deploy live URL with billed `GEMINI_API_KEY`

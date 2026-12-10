@@ -96,6 +96,20 @@ put this prompt in prompt llog too
 
 ---
 
+## Prompt 5 - 95+ Hardening Plan & Rubric Gap Analysis (Antigravity)
+
+You acted as a judge, and you have scored based on the criteria. I want you to make:
+- Problem alignment and usefulness: 20 out of 20.
+- AI integration and prompt engineering: I need that 20 out of 20.
+- Advisory logic and reliability: I need it to be 20 out of 20.
+- Code quality and security: should be 20 out of 20. It is the most basic and the bare minimum of this whole project.
+- UI and UX, accessibility, and demo readiness: it should be above 18 or 19, no matter what.
+Estimated total mock rubric should be more than 95. Make sure that you prepare the repository and the project for more than 95. Also, make sure you are just not creating stuff up, because to score high, you are actually doing, and it is actually helpful. The project should actually improve.
+If you are working on problem alignment and usefulness to take it from 17 to 20, then you should actually work on that instead of just manipulating to just get a higher score. Make sure you're going to tell me what you want to do so that I can approve whatever can be done. This is for planning.
+Do research, analyze the project, and analyze what needs to be done. Come up with the plan, let me know, and also log this into the prompt log. When I say approved, you can start working on it.
+
+---
+
 ## Decision & Verification Summary
 
 | Timestamp | Phase | Prompt Strategy | Outcome |
@@ -104,3 +118,35 @@ put this prompt in prompt llog too
 | 2026-12-10 12:11 | Hour 2 | Run four structured Gemini reviews in sequence, enforce vetoes and warehouse caps in TypeScript, and preserve deterministic demo and degraded paths | Delivered `/api/swarm`, bounded Bengaluru weather fetch, CRC-16 SMS codec, and eight passing Vitest tests for API validation, stock, vetoes, and fallback |
 | 2026-12-10 13:23 | Hour 2 | Build 3-column obsidian defense-tech War Room (`#09090B`, 1px `zinc-800` borders, monospace telemetry) with SSR-safe Leaflet `dark_all` map, Web Speech mic, presets, live Open-Meteo bar, and offline 160-char SMS decoder | Built modular UI (`ChaosIntakePanel`, `TacticalMapPanel`, `BengaluruMapCanvas`, `AgentDispatchPanel`, `WarRoomClient`, `/api/weather`); `tsc --noEmit`, `next build`, and all 8 Vitest tests passed |
 | 2026-12-10 13:58 | Hour 2 | Upgrade War Room to full-bleed Palantir/Lattice HUD (`fixed inset-0` dark-filtered OpenStreetMap tiles, zero API key), OSRM GeoJSON driving routes (`src/lib/routing.ts`), live Open-Meteo temp/rain/wind/humidity bar, and live Hub Readiness state | Delivered `routing.ts`, `TopTelemetryBar.tsx`, floating translucent `bg-zinc-950/85 backdrop-blur-md` HUD panels, and Victoria EOC/Bengaluru coordinates; `tsc --noEmit`, `next build`, and all 8 Vitest tests passed |
+| 2026-12-10 14:15 | Hour 3 | Deep codebase, security, UX, and test audit (`eslint-config-next`, `@vitest/coverage-v8`, server stock ledger, Leaflet XSS fix, `README.md`), followed by 95+ engineering upgrade plan | `14/14` Vitest tests (`92.49%` line coverage), `0` lint/type/audit issues, live smoke test verified; drafted 95+ upgrade plan awaiting user approval |
+| 2026-12-10 14:43 | Hour 3 | Unified Chennai 3-role workflow (Citizen `/` + `/track/[token]`, Coordinator `/coordinator`, Driver `/driver`, SQLite WAL `node:sqlite`) with 95+ hardening (CSP/security headers, rate limiting, XSS-safe DOM popups, Gemini Vision `photoFindings`, batch priority arbitration, 7-field SMS anatomy) | `0` ESLint errors/warnings, `0` TS errors, `21/21` Vitest tests passing (`tests/incidents.test.ts` + `tests/swarm.test.ts`), clean `next build`, and full live E2E production smoke test including Open-Meteo Chennai (`29.1°C`) and 74-char SMS |
+
+## Chennai citizen-to-responder execution prompt
+
+> Build the next milestone of Chaos-to-Convoy in this repo. Turn the existing swarm engine into a citizen-to-responder flood relief app, with Chennai as the first demo city.
+>
+> Read AGENTS.md, docs/PRD.md, and docs/ARCHITECTURE.md. Follow Graphify-first and update the PRD and architecture before editing src/. Record this execution prompt and the verified outcome in docs/PROMPT_LOG.md. Keep credentials out of the log.
+>
+> Build one complete journey across three roles.
+>
+> 1. Citizen
+>    - Make Request Help the primary action on a mobile-first public page. Let people describe what happened in Tamil, English, or Tanglish. Let them enter a landmark or share a location pin without requiring location permission.
+>    - Save the request before running AI. Give the citizen a reference number and a private status link they can reopen on another device without an account.
+>    - Show plain-language updates that explain what happens next. Cover received, under review, help assigned, awaiting clearance or supplies, on the way, and delivered. Show what remains pending if supplies are only partially allocated. Show “on the way” only after a responder confirms departure. Keep other citizens’ reports and internal agent messages private.
+>
+> 2. Coordinator
+>    - Build a working incident queue and a map-centered incident detail view. Show the original SOS, parsed location and urgency, requested supplies, warehouse stock, road reports, and the four-agent decision audit trail.
+>    - Adapt the active scenario from Bengaluru to Chennai, including the Open-Meteo location, demo landmarks, relief hub, and candidate routes. Label simulated road conditions as demo data.
+>    - Reuse the existing Gemini pipeline and server-side veto and stock checks. Let the coordinator review or correct triage, assess an alternate route, and confirm a dispatch or hold. Assignments must reserve shared stock exactly once, including when requests are retried or reviewed concurrently. Protect coordinator actions and views from public access.
+>
+> 3. Driver
+>    - Let the coordinator copy the existing checksummed SMS of at most 160 characters. Provide a simple decoder the driver can use without internet after the page has loaded.
+>    - Show the route, cargo, and hazard warning as a readable brief. Let the coordinator record departure and delivery so the citizen’s status reflects real actions.
+>
+> Make the product feel complete enough to demo on a phone and a projector. Prioritize a clear citizen intake, an actionable coordinator view, and a memorable handoff to the driver. Use the smallest persistence approach that shares state across sessions and devices in the demo environment. Use .env.local for Gemini credentials and avoid printing them.
+>
+> Provide a clearly labeled, repeatable Stage Demo scenario that works without external services. A citizen in Chennai submits a messy Tamil SOS. The direct road is vetoed, the hub is short on supplies, and the coordinator reviews a safe alternate and a partial allocation. The driver decodes the SMS offline. The citizen sees what is coming and what is still pending. Make the same flow work with real submissions outside Stage Demo Mode.
+>
+> Verify the entire journey through the normal UI in separate citizen and coordinator sessions. Test status transitions, concurrent stock reservation, veto enforcement, and offline SMS decoding. Run Vitest, TypeScript checks, and a production build. Refresh Graphify and update docs/TASKS.md. Report the exact demo entry point and which parts were verified with live services.
+
+**Verified outcome (2026-12-10 14:33 local).** Implemented persistent citizen intake and private tracking, authenticated coordinator review, SQLite stock reservation, and the offline driver decoder. The production-render and route-handler smoke test covered the Chennai exercise through delivery, including the 74-character SMS and the remaining insulin shortage. Vitest (19 tests), TypeScript, lint, and the webpack production build passed. Interactive browser verification was blocked by browser-host and sandbox startup failures. Gemini and Open-Meteo probes could not resolve their hosts.

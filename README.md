@@ -1,8 +1,8 @@
 # Chaos-to-Convoy
 
-Offline-first, adversarial multi-agent emergency response and supply chain swarm for Bengaluru floods.
+Offline-first, adversarial multi-agent flood relief coordination system across **Citizen**, **Coordinator**, and **Driver** roles (Chennai as the primary exercise city).
 
-> **Live Demo:** Placeholder — not yet deployed to a public URL (verify locally via `npm run build && npm run start`, or deploy to Vercel / Google Cloud Run).
+> **Live Demo:** Placeholder — not yet deployed to a public URL. Run locally with `npm run build && npm run start` and open `/?demo=1` for the isolated Stage Demo exercise.
 
 **Quick Links:** [Product Requirements (`docs/PRD.md`)](docs/PRD.md) · [System Architecture (`docs/ARCHITECTURE.md`)](docs/ARCHITECTURE.md) · [Prompt & Engineering Log (`docs/PROMPT_LOG.md`)](docs/PROMPT_LOG.md)
 
@@ -10,128 +10,132 @@ Offline-first, adversarial multi-agent emergency response and supply chain swarm
 
 ## The Problem
 
-During severe Bengaluru monsoon flooding (e.g., Kengeri underpass, Mysore Road, Bellandur Ecospace, Silk Board), emergency operations centers face three compounding failures:
+During urban monsoon floods (e.g., Velachery, Adyar, Saidapet, T Nagar in Chennai), emergency response breaks down at three handoffs:
 
-1. **Unstructured Multilingual Chaos:** SOS messages arrive in messy English, Hinglish, and Kannada (often via voice or accompanied by road photos), making manual triage slow.
-2. **Unsafe Routing & Scarcity Blind Spots:** Standard chat assistants or spreadsheets neither enforce hard warehouse stock limits nor block flooded road corridors before trucks leave the depot.
-3. **Last-Mile Dead Zones:** Field convoy drivers operate where 4G/5G connectivity drops, requiring compact, error-checked dispatch instructions rather than heavy web dashboards.
+1. **Unstructured Multilingual SOS Chaos:** Citizens report emergencies in Tamil, Tanglish, or English—often without GPS permissions—and have no private way to track whether help was actually dispatched or held.
+2. **Unsafe Routes & Double-Spent Stock:** Standard AI chat helpers can recommend flooded underpasses or double-allocate scarce medical supplies when multiple coordinators review requests concurrently.
+3. **Zero-Data Driver Dead Zones:** Field convoy drivers lose 4G/5G connectivity and need an error-checked, single-segment SMS brief that decodes completely offline.
 
 ## Why Chaos-to-Convoy Is Different from a Chatbot
 
-A single LLM prompt will happily hallucinate warehouse inventory, ignore flooded corridors, or emit unvalidated prose. Chaos-to-Convoy enforces **adversarial separation of concerns** backed by **deterministic TypeScript & Zod invariants**:
-
-- **Server-Side Hard Guards:** `HazardAgent` and `DispatchAgent` cannot override operator-flagged `FLOODED`/`CLOSED`/`UNKNOWN` corridors, unreviewed road photos, or severe WMO weather codes.
-- **Strict Scarcity Ledger:** `InventoryAgent` computes allocations against the `BLR-RELIEF` (Victoria Hospital EOC) ledger (`1` insulin pack, `2` rescue boats, `3` food crates). Repeated dispatches deplete stock down to zero, triggering `COUNTER_BID` shortfalls and eventually an `InventoryAgent` `VETO` / `DispatchAgent` `HOLD`.
-- **Zero Hardcoded Fake AI Responses:** When `GEMINI_API_KEY` is missing, rejected, or times out, the system never passes off canned fixtures as Gemini output—it falls back to explicitly labeled deterministic `RULES` (`mode: "DEGRADED"`), while Stage Demo Mode (`/?demo=1` or `Cmd/Ctrl+Shift+D`) explicitly marks responses as `DEMO`.
-
-## Core Capabilities
-
-- **Multilingual & Voice SOS Intake:** Accepts English, Hinglish, and Kannada text (`sosText`), live browser dictation via the Web Speech API (`en-IN`, `hi-IN`, `kn-IN`), and optional JPEG/PNG/WebP road hazard photos (up to 2 MiB, magic-byte validated).
-- **4-Agent Adversarial Negotiation:** Sequential `TriageAgent` -> `HazardAgent` -> `InventoryAgent` -> `DispatchAgent` execution using `@google/genai` structured JSON (`responseJsonSchema`) with `10s` text / `18s` multimodal `AbortSignal` timeouts.
-- **Live Open-Meteo & OSRM Integration:**
-  - `GET /api/weather` pulls live Bengaluru (`12.9716, 77.5946`) temperature, humidity, rain, precipitation, wind speed, and WMO weather code from Open-Meteo (`3s` timeout).
-  - Client tactical map renders OpenStreetMap dark-filtered tiles with real road-following GeoJSON polylines via OSRM (`src/lib/routing.ts`, `3s` timeout + fallback) for vetoed corridors and operator-cleared detours.
-- **Offline 160-Character GSM-7 SMS Codec:** `src/lib/sms-codec.ts` deterministically compresses verified dispatches (`C1:<convoyId>:<priority>:<warningMask>:<cargo>:<route>:<crc16>`) into `<= 160` single-septet GSM-7 ASCII characters with a CRC-16/CCITT-FALSE checksum and offline driver brief decoder that works with zero internet.
+- **Save Before AI & Private Citizen Tracking:** Citizen requests persist to SQLite (WAL mode) immediately on submit (`POST /api/incidents`), issuing a reference (`CNV-XXXXXX`) and a bearer tracking link (`/track/[token]`) whose SHA-256 hash is stored server-side.
+- **4-Agent Adversarial Swarm + Hard Server Guards:** `TriageAgent`, `HazardAgent` (live Open-Meteo Chennai weather + optional photo vision + operator road reports), `InventoryAgent` (Guindy `MAA-RELIEF` stock limits), and `DispatchAgent` run with strict Zod validation. Conditional SQLite `BEGIN IMMEDIATE` transactions guarantee single-reservation stock atomicity even under concurrent retries.
+- **Zero Hardcoded Fake AI Responses:** Live Gemini calls run server-side with `10s`/`18s` timeouts. When unconfigured or unavailable, the system degrades transparently to deterministic rule-based triage (`RULES`) or an isolated, clearly labeled Stage Demo exercise (`DEMO`).
+- **Offline 160-Char GSM-7 Driver SMS Codec:** Verified dispatches compress into `<= 160` GSM-7 ASCII characters with a CRC-16/CCITT-FALSE checksum and decode offline at `/driver` with a 7-field packet breakdown.
 
 ## Architecture
 
 ```mermaid
 flowchart TD
-    UI["War Room HUD (ChaosIntake, TacticalMap, AgentDispatch)"]
-    UI -->|"GET /api/weather"| Weather["Open-Meteo Bengaluru (3s timeout)"]
-    UI -->|"OSRM Driving API (3s timeout)"| OSRM["OSRM GeoJSON Road Polylines"]
-    UI -->|"POST /api/swarm (Zod validated)"| SwarmAPI["/api/swarm + BLR-RELIEF Ledger"]
+    Citizen["Citizen (/ & /track/[token])"] -->|"POST /api/incidents (Zod)"| DB["SQLite WAL Store (node:sqlite)"]
+    Coord["Coordinator (/coordinator)"] -->|"Session / X-Convoy-Exercise"| CoordAPI["/api/coordinator"]
+    CoordAPI -->|"BEGIN IMMEDIATE + Assessment"| Swarm["4-Agent Swarm (Triage -> Hazard -> Inventory -> Dispatch)"]
+    Weather["Open-Meteo Chennai (3s timeout)"] --> Swarm
+    Swarm -->|"Conditional Stock Update (MAA-RELIEF)"| DB
+    Swarm -->|"<=160-Char GSM-7 + CRC-16"| SMS["Offline Driver Decoder (/driver)"]
+    DB -->|"Sanitized Projection (no-store)"| Citizen
+```
 
-    SwarmAPI --> Triage["1. TriageAgent (Gemini JSON / Rule Fallback)"]
-    Weather --> Hazard["2. HazardAgent (Weather + Photo + Corridor Vetoes)"]
-    Triage --> Hazard
-    Hazard --> StockMath["Deterministic Stock Allocation (allocateStock)"]
-    StockMath --> Inventory["3. InventoryAgent (COUNTER_BID / VETO on Scarcity)"]
-    Inventory --> Dispatch["4. DispatchAgent (Server Veto Guards -> DISPATCH / HOLD)"]
+## Repository Structure
 
-    Dispatch -->|"status = DISPATCH"| Ledger["Commit Remaining Stock to BLR-RELIEF"]
-    Dispatch -->|"status = DISPATCH"| SMS["160-Char GSM-7 SMS Codec (CRC-16)"]
-    SMS --> UI
+```text
+src/
+├── app/
+│   ├── page.tsx                       # Public citizen Request Help intake (/ and /?demo=1)
+│   ├── track/[token]/page.tsx         # Private citizen status tracker (sanitized projection)
+│   ├── coordinator/page.tsx           # Protected responder queue & map-centered detail console
+│   ├── driver/page.tsx                # Offline 160-char GSM-7 SMS decoder & 7-field inspector
+│   ├── error.tsx / layout.tsx         # Error boundary, skip-to-content a11y, metadata
+│   └── api/
+│       ├── incidents/route.ts         # POST citizen or Stage Demo SOS (saves before AI)
+│       ├── tracking/[token]/route.ts  # GET sanitized status projection (SHA-256 token lookup)
+│       ├── coordinator/route.ts       # GET/POST coordinator queue & lifecycle actions
+│       ├── coordinator/session/       # POST/DELETE HMAC-signed HttpOnly session cookie
+│       ├── swarm/route.ts             # POST single-incident 4-agent swarm assessment
+│       ├── swarm/batch/route.ts       # POST priority-arbitrated multi-SOS batch assessment
+│       ├── warehouse/route.ts         # GET/POST Chennai hub stock ledger
+│       └── weather/route.ts           # GET live Open-Meteo Chennai telemetry
+├── components/
+│   ├── CitizenIntake.tsx              # Tamil/English/Tanglish SOS form + Web Speech + Stage Demo
+│   ├── CitizenTracking.tsx            # Plain-language timeline + assigned vs pending cargo
+│   ├── Coordinator.tsx / IncidentDetail.tsx # Queue, triage overrides, road review, dispatch/hold
+│   ├── ReliefMap.tsx                  # Client-only Leaflet OSM dark map + OSRM polylines
+│   ├── DriverDecoder.tsx              # Zero-internet SMS brief & CRC-16 field anatomy
+│   └── ConvoyShell.tsx / CargoList.tsx / client-request.ts
+└── lib/
+    ├── swarm.ts                       # 4-agent Gemini JSON pipeline, hard vetoes, batch arbitration
+    ├── incident-store.ts              # SQLite WAL persistence & atomic conditional stock updates
+    ├── incidents.ts                   # Lifecycle Zod schemas, capability tokens, projections
+    ├── coordinator-auth.ts            # Timing-safe access key & HMAC-SHA256 session cookies
+    ├── sms-codec.ts                   # <=160-char GSM-7 encoder, decoder, CRC-16 & field inspector
+    ├── chennai.ts / weather.ts / routing.ts # Chennai landmarks, Open-Meteo, OSRM routing
+    ├── warehouse-store.ts / rate-limit.ts / schemas.ts / types.ts / fallbacks/swarm.ts
+tests/
+├── incidents.test.ts                  # Citizen/Coordinator/Driver lifecycle & SQLite concurrency
+└── swarm.test.ts                      # Validation, SMS codec, vetoes, vision, batch & rate limits
+docs/
+├── PRD.md / ARCHITECTURE.md / PROMPT_LOG.md / TASKS.md / PITCH.md
 ```
 
 ## Tech Stack
 
 - **Framework & Language:** Next.js `16.5.1` (App Router), React `19.3.1`, TypeScript (`strict: true`)
-- **Styling & Icons:** Tailwind CSS `v4`, `lucide-react`
+- **Database & Auth:** Node built-in `node:sqlite` (WAL + `BEGIN IMMEDIATE`), HMAC-SHA256 `HttpOnly; SameSite=Strict` coordinator session cookies, SHA-256 hashed capability tokens
 - **AI & Validation:** `@google/genai`, `zod`
-- **Mapping & Telemetry:** `leaflet`, OpenStreetMap tiles, OSRM Driving API, Open-Meteo Forecast API
-- **Testing & Quality:** `vitest`, `@vitest/coverage-v8`, `@vitest/ui`, `eslint` (`eslint-config-next`)
+- **Mapping & Telemetry:** `leaflet`, OpenStreetMap tiles, OSRM Driving API (`src/lib/routing.ts`), Open-Meteo Forecast API (`src/lib/weather.ts`)
+- **Testing & Quality:** `vitest`, `@vitest/coverage-v8`, `eslint` (`eslint-config-next`)
 
 ## Setup & Commands
 
-### 1. Install Dependencies
-
 ```bash
 npm install
-```
-
-### 2. Configure Environment
-
-Copy `.env.example` to `.env.local` and set your server-only Gemini API key:
-
-```bash
 cp .env.example .env.local
 ```
+
+Configure `.env.local` (never commit):
 
 ```env
 GEMINI_API_KEY=your_gemini_api_key_here
 GEMINI_MODEL=gemini-2.5-flash
-API_TIMEOUT_MS=10000
-NEXT_PUBLIC_ENABLE_DEMO_SHORTCUT=true
+COORDINATOR_ACCESS_KEY=your_long_random_coordinator_secret
 ```
 
-> Never expose `GEMINI_API_KEY` via `NEXT_PUBLIC_*` or client components.
-
-### 3. Run Locally
+### Run & Verify
 
 ```bash
-npm run dev
+npm run dev           # Local dev server (http://localhost:3000)
+npm run lint          # ESLint (0 errors, 0 warnings)
+npm run typecheck     # TypeScript strict check
+npm run test:coverage # Vitest + V8 coverage
+npm run build         # Production build
+npm run start         # Production server
 ```
 
-Open `http://localhost:3000` (append `?demo=1` or press `Cmd/Ctrl+Shift+D` for Stage Demo Mode).
-
-### 4. Quality Gate & Tests
-
-```bash
-npm run lint
-npm run typecheck
-npm run test:coverage
-npm run build
-```
-
-## Verified Test Results
-
-Executed against the current codebase (`tests/swarm.test.ts` with mocked `@google/genai/node`, mocked `fetch` for deterministic unit tests, plus live production `next start` HTTP verification):
+## Verified Test & Smoke Results
 
 - **`npm run lint`:** Passed (`0` errors, `0` warnings).
 - **`npm run typecheck`:** Passed (`tsc --noEmit`, `0` errors).
-- **`npm run test:coverage`:** `1` test file, **`14/14` tests passed** covering Zod intake/photo rejection, `?demo=1` isolation, worst-case 160-char GSM-7 SMS round-trip and CRC-16 tamper rejection, bounded non-negative stock math, sequential 4-agent veto overrides, severe WMO weather holds, timeout/malformed-JSON degradation, repeated dispatch depletion to `HOLD` + `/api/warehouse` restock, unreviewed photo vetoes, multilingual English/Hinglish/Kannada triage, OSRM GeoJSON conversion/fallback, and `/api/weather` degradation.
-  - **V8 Coverage (`src/lib/**` + `src/app/api/**`):** `91.95%` statements, `79.18%` branches, `96.29%` functions, `92.49%` lines (`sms-codec.ts`: `100%` lines, `swarm.ts`: `98.93%` lines, `warehouse-store.ts`: `100%`).
-- **`npm run build`:** Passed cleanly (`/`, `/api/swarm`, `/api/warehouse`, `/api/weather`).
-- **Live HTTP Smoke Check (`next start`):** Verified `GET /api/weather` (live Open-Meteo `28.8°C`, `30% RH`), OSRM driving polyline (`649` GeoJSON points, `19.3 km`), and 3 consecutive `POST /api/swarm` runs depleting `BLR-RELIEF` from `1/2/3` -> `0/1/1` -> `0/0/0` -> `HOLD (VETO)`.
+- **`npm run test:coverage`:** `2` test files, **`21/21` tests passed**:
+  - [tests/incidents.test.ts](tests/incidents.test.ts) (`5/5`): Tamil numerals & Tanglish fallback parsing, capability isolation (`demoAccess` rejected on `/api/tracking`, `tracking` rejected on `/api/coordinator`), full `RECEIVED -> WAITING -> REVIEW -> ASSIGNED -> EN_ROUTE -> DELIVERED` lifecycle, idempotent concurrent retries, cross-connection SQLite stock serialization, and stale/vetoed route rejection.
+  - [tests/swarm.test.ts](tests/swarm.test.ts) (`16/16`): Zod intake/photo magic-byte validation, GSM-7 160-char SMS round-trip & 7-field anatomy inspection, CRC-16 tamper rejection, stock math, sequential 4-agent veto overrides, severe weather holds, malformed-JSON degradation, sliding-window rate limiter (`429`), Gemini Vision `photoFindings`, batch priority arbitration (`P1 > P2`), OSRM GeoJSON conversion/fallback, and `/api/weather` error degradation.
+- **`npm run build`:** Passed cleanly (`/`, `/coordinator`, `/driver`, `/track/[token]`, and all 8 API routes).
+- **Live HTTP Smoke Check (`next start`):** Verified security headers (`nosniff`, `DENY`, `no-referrer`), live Chennai Open-Meteo telemetry (`29.1°C`, `57% RH`), and the complete Stage Demo lifecycle from `POST /api/incidents` (`201`) -> concurrent `assign` (`200`/`200` idempotent) -> `depart` (`EN_ROUTE`) -> `deliver` (`DELIVERED`) with `74`-char SMS and `{ insulinPacks: 1 }` remaining pending.
 
-## Security & Accessibility Measures
+## Security & Accessibility
 
-- **Server-Only Secrets:** `GEMINI_API_KEY` is read exclusively in `src/lib/swarm.ts` on the Node runtime; `.env.local` is gitignored.
-- **Strict Input & Output Validation:** Request bodies are capped at `3 MiB`, UTF-8 decoded, and validated by `sosIntakeSchema` (including image magic-byte inspection for JPEG/PNG/WebP). Model outputs are validated against `responseJsonSchema` + Zod.
-- **Prompt Injection & XSS Defenses:** System prompts treat all SOS/route text as untrusted evidence; Leaflet popups construct DOM nodes via `textContent` rather than HTML interpolation.
-- **Accessibility:** Semantic `<header>`, `<main>`, `<section>`, `<article>` landmarks, explicit `aria-label` / `aria-pressed` / `aria-live="polite"` attributes, `progressbar` roles on scarce stock bars, keyboard `focus-visible` outlines, and `prefers-reduced-motion` support.
+- **Security Headers & Rate Limiting:** `next.config.ts` sets `Content-Security-Policy`, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin`, and `Permissions-Policy`; `/api/incidents`, `/api/coordinator/session`, `/api/swarm`, and `/api/swarm/batch` enforce sliding-window rate limits (`429`).
+- **Capability & Session Isolation:** Citizen tracking tokens and coordinator exercise tokens are SHA-256 hashed at rest and strictly separated; `/coordinator` requires `COORDINATOR_ACCESS_KEY` when outside an exercise link; Leaflet popups construct DOM nodes via `textContent` (no HTML injection).
+- **Accessibility:** Skip-to-content link, semantic `<header>`, `<main>`, `<nav>`, `<aside>`, `<section>`, `<article>` landmarks, `aria-label` / `aria-pressed` / `role="alert"` / `role="status"` attributes, and keyboard `focus-visible` outlines.
 
 ## Current Limitations
 
-- **Live Gemini Billing Requirement:** During live verification with the local `.env.local` key, Google returned `403 PERMISSION_DENIED` (free tier unavailable on that GCP project), so `/api/swarm` ran in `DEGRADED` (`RULES`) mode. Setting a billed/active `GEMINI_API_KEY` enables `LIVE` (`GEMINI`) mode without code changes.
-- **In-Memory Hub Ledger:** `BLR-RELIEF` warehouse stock persists in memory for a single Node process and resets on server restart/cold start (no external database in 3-hour MVP scope).
-- **Routing Scope:** OSRM computes driving paths along OpenStreetMap roads between pre-mapped corridor waypoints; it does not ingest a live municipal flood-sensor feed and relies on operator corridor reports + weather/photo checks.
-- **Offline Boundaries:** The 160-character SMS encoder/decoder, rule-based triage fallback, and stock ledger operate completely offline; map tiles (`tile.openstreetmap.org`), OSRM routing, Open-Meteo weather, live Gemini calls, and browser Web Speech API require connectivity.
+- **Live Gemini Billing Requirement:** Live `GEMINI` mode requires an active billed `GEMINI_API_KEY`; without one, assessments transparently run in `DEGRADED` (`RULES`) mode or `DEMO` mode.
+- **Single-Host SQLite Persistence:** `CONVOY_DB_PATH` requires a single shared local/mounted disk volume across serving processes.
+- **Browser Visual Verification:** Automated headless Chrome inspection in this environment was blocked by macOS `DevToolsActivePort` permissions (`EPERM`); API routes, SSR HTML, and SQLite state transitions were verified live via `next start`.
 
-## Judge Walkthrough (60 Seconds)
+## Demo Walkthrough (`/?demo=1`)
 
-1. Check the top bar for live Open-Meteo Bengaluru telemetry (`TEMP`, `RAIN`, `WIND`, `HUMIDITY`) and the right panel for live Bengaluru Relief Hub readiness and distances.
-2. Click **P-01 Kengeri Underpass Medical** (or use **VOICE SOS** / paste Kannada or Hinglish text).
-3. Click **EXECUTE SWARM DISPATCH** and watch `TriageAgent` -> `HazardAgent` (vetoes flooded underpass) -> `InventoryAgent` (`COUNTER_BID` on insulin shortage) -> `DispatchAgent` (selects cleared bypass on the map).
-4. Click **DECODE** in the bottom SMS terminal to inspect the driver brief, then click **EXECUTE SWARM DISPATCH** twice more to observe `BLR-RELIEF` stock deplete to `0/0/0` and trigger a hard `VETO` / `HOLD`. Click **RESTOCK** to reset hub inventory.
+1. Open `http://localhost:3000/?demo=1` and click **Request Help (Launch Stage Demo)** to create an isolated Velachery Tamil SOS (`CNV-XXXXXX`).
+2. Open the **Private Status Tracker** (`/track/[token]`) in one tab and **Open Coordinator Exercise** (`/coordinator?exercise=...`) in a second tab.
+3. In Coordinator, click **Run 4-Agent Assessment** (`underpass` is vetoed, `alternate` is cleared with partial cargo and `1` insulin pack short), click **Confirm Dispatch & Reserve Stock**, copy the `74`-char SMS, and decode it offline at `/driver`.
+4. Click **Confirm Departure** and **Record Delivery** in Coordinator and watch Citizen status advance to **On the Way** and **Delivered** while preserving the `1 Insulin pack` still pending.

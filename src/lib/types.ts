@@ -1,6 +1,7 @@
 import type { z } from "zod";
 import type {
   agentMessageSchema,
+  batchSosIntakeSchema,
   dispatchDecisionSchema,
   hazardAssessmentSchema,
   routeReportSchema,
@@ -16,6 +17,7 @@ import type {
 } from "./schemas";
 
 export type SosIntake = z.infer<typeof sosIntakeSchema>;
+export type BatchSosIntake = z.infer<typeof batchSosIntakeSchema>;
 export type SupplyKind = (typeof supplyKinds)[number];
 export type Supplies = z.infer<typeof suppliesSchema>;
 export type WarehouseInventory = z.infer<typeof warehouseInventorySchema>;
@@ -33,4 +35,11 @@ export interface StockAllocation {
   cargo: Supplies;
   shortage: Supplies;
   remaining: Supplies;
+}
+
+export interface HubWarehouseRecord extends WarehouseInventory {
+  name: string;
+  sector: string;
+  coords: [number, number];
+  role: "PRIMARY" | "STAGING";
 }

@@ -1,40 +1,28 @@
-# Product Requirements Document (PRD) — Chaos-to-Convoy
+# Chaos-to-Convoy product requirements
 
-> **Status:** Locked (v1.0) — Pre-scaffold specification for PromptWars.
+> Locked v2.0 for the Chennai citizen-to-responder milestone.
 
-## 1. Problem Statement
+Chennai is the first exercise city. A flood report starts with a citizen who needs help and wants to know what will happen next. Road access and relief stock determine what a coordinator can safely assign. Drivers need compact instructions when mobile data drops.
 
-- **Challenge Summary:** During severe Bengaluru monsoon floods (e.g., Bellandur, Koramangala, Silk Board, Whitefield, Yelahanka), emergency helplines are flooded with unstructured, panicked messages in English, Hinglish, and Kannada—while responders face blocked waterlogged roads, depleted relief hub stocks, and dead mobile internet in the field.
-- **Why Existing Solutions Fail:** Generic chat or static spreadsheets cannot simultaneously parse multilingual SOS chaos, check real-time local flood weather, enforce hard warehouse scarcity limits, and deliver ultra-compact offline dispatch instructions to drivers with zero cellular data.
+## Citizen
 
-## 2. Target User
+- Open a mobile-friendly Request Help form. Write in Tamil, English, or Tanglish and provide a landmark, map pin, or both.
+- Receive a reference and private tracking link after the report is saved. Staff assessment runs independently.
+- Follow received, under review, awaiting clearance or supplies, assigned, on the way, and delivered states. If a load is partial, track what is assigned and what remains pending.
+- Only departure confirmation changes the status to on the way. Delivery records the assigned load and preserves any unmet need.
 
-- **Primary Persona:** Emergency Operations Center (EOC) coordinator & field relief convoy drivers in Bengaluru.
-- **Core Job-to-be-Done:** When chaotic multilingual flood SOS reports arrive during a storm, I want an adversarial multi-agent pipeline to verify hazards and inventory before dispatching a safe convoy—and encode that dispatch into a 160-character offline SMS—so relief reaches victims fast without sending trucks into flooded dead-ends or out-of-stock hubs.
+## Coordinator
 
-## 3. Main "Wow" Feature
+- Sign in to the incident queue. Read the original report, pin, triage, candidate roads, warehouse stock, and four-agent audit trail.
+- Add or revise road reports, correct AI triage, and assess a new plan. The server accepts only cleared, non-vetoed routes and enforces stock limits.
+- Confirm a proposed load or place the request on hold. Confirmation reserves shared stock once, even when retried. Share the SMS and record departure and delivery.
 
-- **4-Agent Adversarial Swarm + Live Bengaluru Map + 160-Char Offline SMS Codec:**
-  1. **Multilingual / Voice Chaos Intake:** Accepts raw English, Hinglish, or Kannada SOS text (with optional voice dictation and optional road hazard photo).
-  2. **Adversarial Swarm Resolution:** `TriageAgent`, `HazardAgent` (live Open-Meteo Bengaluru weather + optional road photo vision), `InventoryAgent` (hard scarcity limits across relief hubs), and `DispatchAgent` (resolves vetoes with explicit conflict trace).
-  3. **Live Bengaluru Leaflet Map:** Visualizes incident pin, hub origin, hazard zones, and resolved convoy route.
-  4. **160-Char Offline SMS Encoder & Decoder:** Compresses the dispatch order into <= 160 ASCII characters for zero-internet driver phones and decodes it offline back into a structured manifest.
+## Driver
 
-## 4. 3-Hour MVP Scope (Must-Haves Only)
+- Open the driver decoder before leaving coverage. Paste the checksummed, single-segment SMS and read the route, priority, cargo, and warnings offline.
 
-1. **Scaffold & Strict Foundation (Setup):** Next.js App Router + TypeScript (`strict: true`) + Tailwind CSS + Zod + Leaflet + `@google/genai` + Vitest unit testing.
-2. **Chaos Intake & Validation:** Semantic, accessible intake form with Zod schema validation (`sosText`, optional photo upload with MIME/size guards, optional voice-to-text).
-3. **4-Agent Adversarial Swarm Pipeline:**
-   - `TriageAgent` (Gemini structured JSON extraction).
-   - `HazardAgent` (live Open-Meteo Bengaluru API + optional Gemini Vision hazard check; issues route/safety vetoes).
-   - `InventoryAgent` (deterministic relief hub stock ledger enforcing hard scarcity limits; issues allocation vetoes).
-   - `DispatchAgent` (veto resolution & final convoy plan).
-4. **Offline SMS Codec:** Deterministic `<= 160` character encoder and bidirectional decoder with checksum & Vitest unit test suite.
-5. **Live Map & Stage-1 Compliance:** Interactive Bengaluru Leaflet map, high-contrast semantic HTML/a11y UI, explicit loading/streaming states, and **zero hardcoded fake AI responses** (real Gemini calls with strict timeouts and honest deterministic non-AI / explicit error states when offline).
+## Stage exercise and scope
 
-## 5. What We Are Cutting (Out of Scope)
+A separate demo exercise provides a Tamil SOS from Velachery, a simulated blocked road and alternate, and a warehouse with one fewer insulin pack than requested. It runs without Gemini, Open-Meteo, map tiles, or routing services. Each exercise has its own incident and stock.
 
-- [ ] User authentication, RBAC, or multi-city tenancy (Bengaluru-only relief hubs and coordinates).
-- [ ] External database (use in-memory / typed seed hub inventory state for MVP).
-- [ ] Real Twilio/SMS gateway billing integration (render copyable 160-char SMS frame + interactive offline decoder).
-- [ ] Multi-day historical analytics, PDF exports, or complex admin inventory CRUD.
+The milestone covers a single Chennai hub, one convoy per incident, and a private status link. It uses one shared persistent database file and manual SMS handoff. A gateway, staff roster, live vehicle tracking, and additional deliveries against the same request are outside the milestone.

@@ -1,0 +1,23 @@
+import { privateJson } from "@/lib/http";
+import { tokenSchema } from "@/lib/incidents";
+import { incidentStore } from "@/lib/incident-store";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+export async function GET(
+  _request: Request,
+  context: { params: Promise<{ token: string }> },
+): Promise<Response> {
+  const { token } = await context.params;
+  if (!tokenSchema.safeParse(token).success) {
+    return privateJson({ error: "Tracking link not found." }, 404);
+  }
+
+  const view = incidentStore().trackingView(token);
+  if (!view) {
+    return privateJson({ error: "Tracking link not found." }, 404);
+  }
+
+  return privateJson(view, 200);
+}

@@ -1,9 +1,14 @@
+import { isCoordinator } from "@/lib/coordinator-auth";
 import { demoIntake } from "@/lib/fallbacks/swarm";
+import { privateJson } from "@/lib/http";
+import { checkRateLimit, extractClientKey } from "@/lib/rate-limit";
 import { sosIntakeSchema } from "@/lib/schemas";
-import { bengaluruWarehouse, runSwarm } from "@/lib/swarm";
+import { chennaiWarehouse, runSwarm } from "@/lib/swarm";
 import {
   commitWarehouseRemaining,
+  getAllHubInventories,
   getWarehouseInventory,
+  withWarehouseLock,
 } from "@/lib/warehouse-store";
 
 export const runtime = "nodejs";
@@ -12,7 +17,22 @@ export const maxDuration = 60;
 const maxBodyBytes = 3 * 1024 * 1024;
 
 export async function POST(request: Request): Promise<Response> {
+  if (process.env.NODE_ENV !== "test") {
+    const rate = checkRateLimit(`swarm:${extractClientKey(request)}`, 30, 60_000);
+    if (!rate.allowed) {
+      return privateJson(
+        { error: "Rate limit exceeded. Retry shortly." },
+        429,
+        { "Retry-After": String(rate.retryAfterSeconds) },
+      );
+    }
+  }
+
   const demo = new URL(request.url).searchParams.get("demo") === "1";
+  if (!demo && !isCoordinator(request)) {
+    return privateJson({ error: "Sign in to the coordinator console." }, 401);
+  }
+
   const reader = request.body?.getReader();
   let payload: unknown;
   try {
@@ -24,7 +44,7 @@ export async function POST(request: Request): Promise<Response> {
         bytes += chunk.value.byteLength;
         if (bytes > maxBodyBytes) {
           void reader.cancel().catch(() => console.warn("Could not cancel oversized swarm request"));
-          return Response.json({ error: "SOS request exceeds 3 MiB" }, { status: 413 });
+          return privateJson({ error: "SOS request exceeds 3 MiB" }, 413);
         }
         json += decoder.decode(chunk.value, { stream: true });
       }
@@ -32,29 +52,45 @@ export async function POST(request: Request): Promise<Response> {
     }
     payload = JSON.parse(json);
   } catch {
-    return Response.json({ error: "Expected a valid UTF-8 JSON request body" }, { status: 400 });
+    return privateJson({ error: "Expected a valid UTF-8 JSON request body" }, 400);
   } finally {
     reader?.releaseLock();
   }
 
-  const usePreset = demo && payload !== null && typeof payload === "object"
-    && !Array.isArray(payload) && Object.keys(payload).length === 0;
+  const usePreset =
+    demo &&
+    payload !== null &&
+    typeof payload === "object" &&
+    !Array.isArray(payload) &&
+    Object.keys(payload).length === 0;
   const intake = sosIntakeSchema.safeParse(usePreset ? demoIntake : payload);
   if (!intake.success) {
     const issues = intake.error.issues.map(({ path, message }) => ({ path, message }));
-    return Response.json({ error: "Invalid SOS intake", issues }, { status: 400 });
+    return privateJson({ error: "Invalid SOS intake", issues }, 400);
   }
 
-  const warehouse = demo
-    ? { hubId: bengaluruWarehouse.hubId, stock: { ...bengaluruWarehouse.stock } }
-    : getWarehouseInventory();
-
-  const result = await runSwarm(intake.data, { demo, warehouse });
-  if (!demo && result.decision.status === "DISPATCH") {
-    commitWarehouseRemaining(result.allocation.remaining);
+  if (demo) {
+    const warehouse = {
+      hubId: chennaiWarehouse.hubId,
+      stock: { ...chennaiWarehouse.stock },
+    };
+    const result = await runSwarm(intake.data, { demo: true, warehouse });
+    return privateJson(result);
   }
 
-  return Response.json(result, {
-    headers: { "Cache-Control": "no-store" },
+  const result = await withWarehouseLock(async () => {
+    const useMultiHub = Boolean(intake.data.multiHub);
+    const warehouse = getWarehouseInventory(chennaiWarehouse.hubId);
+    const hubs = useMultiHub ? getAllHubInventories() : undefined;
+    const output = await runSwarm(intake.data, { demo: false, warehouse, hubs });
+    if (output.decision.status === "DISPATCH") {
+      commitWarehouseRemaining(output.allocation.remaining, output.decision.hubId);
+    }
+    return {
+      ...output,
+      hubs: getAllHubInventories(),
+    };
   });
+
+  return privateJson(result);
 }

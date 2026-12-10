@@ -1,0 +1,42 @@
+export class BadRequest extends Error {
+  status: number;
+  constructor(message: string, status = 400) {
+    super(message);
+    this.status = status;
+  }
+}
+
+export function privateJson(body: unknown, status = 200, headers?: HeadersInit): Response {
+  const out = new Headers(headers);
+  out.set("Cache-Control", "no-store");
+  out.set("Referrer-Policy", "no-referrer");
+  return Response.json(body, { status, headers: out });
+}
+
+const MAX_BODY_BYTES = 1024 * 1024;
+
+export async function readJson(request: Request): Promise<unknown> {
+  const reader = request.body?.getReader();
+  const decoder = new TextDecoder("utf-8", { fatal: true });
+  let bytes = 0;
+  let text = "";
+  try {
+    if (reader) {
+      for (let chunk = await reader.read(); !chunk.done; chunk = await reader.read()) {
+        bytes += chunk.value.byteLength;
+        if (bytes > MAX_BODY_BYTES) {
+          void reader.cancel().catch(() => {});
+          throw new BadRequest("Request body exceeds 1 MiB.", 413);
+        }
+        text += decoder.decode(chunk.value, { stream: true });
+      }
+      text += decoder.decode();
+    }
+    return JSON.parse(text);
+  } catch (error) {
+    if (error instanceof BadRequest) throw error;
+    throw new BadRequest("Expected a valid UTF-8 JSON body.", 400);
+  } finally {
+    reader?.releaseLock();
+  }
+}

@@ -16,11 +16,13 @@ const routeIdSchema = z.string().regex(/^[A-Za-z0-9-]{1,16}$/);
 const directionsSchema = z.string().min(1).max(80)
   .regex(/^[A-Za-z0-9][A-Za-z0-9 ,.'()&/+>!-]*$/)
   .refine((value) => value === value.trim(), "Remove trailing spaces");
+const noControlChars = (value: string) => !/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/.test(value);
+
 export const routeReportSchema = z.strictObject({
   id: routeIdSchema,
   directions: directionsSchema,
   condition: z.enum(["CLEAR", "FLOODED", "CLOSED", "UNKNOWN"]),
-  note: z.string().trim().min(1).max(250).optional(),
+  note: z.string().trim().min(1).max(250).refine(noControlChars, "Invalid control characters").optional(),
 });
 
 const photoMaxBytes = 2 * 1024 * 1024;
@@ -39,12 +41,15 @@ const photoSchema = z.string().max(4 * Math.ceil(photoMaxBytes / 3) + 23).refine
   }
 }, "Expected a JPEG, PNG or WebP data URL up to 2 MiB");
 
+export const languageSchema = z.enum(["en", "ta", "tanglish", "hinglish", "kn"]);
+
 export const sosIntakeSchema = z.strictObject({
-  sosText: z.string().trim().min(1).max(2000),
-  languageHint: z.enum(["en", "hinglish", "kn"]).optional(),
+  sosText: z.string().trim().min(1).max(2000).refine(noControlChars, "Invalid control characters"),
+  languageHint: languageSchema.optional(),
   routes: z.array(routeReportSchema).max(8).default([]),
   photoDataUrl: photoSchema.optional(),
   photoRouteId: routeIdSchema.optional(),
+  multiHub: z.boolean().optional(),
 }).superRefine(({ routes, photoDataUrl, photoRouteId }, context) => {
   const ids = new Set(routes.map(({ id }) => id));
   if (ids.size !== routes.length) {
@@ -55,6 +60,11 @@ export const sosIntakeSchema = z.strictObject({
   }
 });
 
+export const batchSosIntakeSchema = z.strictObject({
+  requests: z.array(sosIntakeSchema).min(2).max(5),
+  multiHub: z.boolean().default(true),
+});
+
 export const prioritySchema = z.enum(["P1", "P2", "P3"]);
 export const triageReportSchema = z.strictObject({
   locality: z.string().min(1).max(120).nullable(),
@@ -62,6 +72,7 @@ export const triageReportSchema = z.strictObject({
   incidentType: z.enum(["MEDICAL", "FLOOD_RESCUE", "SUPPLIES", "UNKNOWN"]),
   affectedCount: z.number().int().min(1).max(100000).nullable(),
   requiredSupplies: suppliesSchema,
+  triageReasoning: z.string().min(1).max(240).optional(),
 });
 
 export const currentWeatherSchema = z.object({
@@ -86,12 +97,13 @@ export const routeVetoSchema = z.strictObject({
 export const hazardAssessmentSchema = z.strictObject({
   vetoes: z.array(routeVetoSchema).max(8),
   reason: z.string().min(1).max(300),
+  photoFindings: z.string().min(1).max(240).optional(),
 });
 
 export const agentMessageSchema = z.strictObject({
   agent: z.enum(["TriageAgent", "HazardAgent", "InventoryAgent", "DispatchAgent"]),
   state: z.enum(["REPORT", "CLEAR", "VETO", "COUNTER_BID", "DISPATCH", "HOLD"]),
-  source: z.enum(["GEMINI", "RULES", "DEMO"]),
+  source: z.enum(["GEMINI", "RULES", "DEMO", "OPERATOR"]),
   reason: z.string().min(1).max(600),
 });
 
