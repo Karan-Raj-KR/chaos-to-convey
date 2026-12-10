@@ -89,6 +89,37 @@ describe("Chennai citizen-to-responder workflow", () => {
     expect(incidentStore().warehouse().stock).toEqual(initialStock);
   });
 
+  it("rejects conflicting roads or a photo for another route before changing the request", async () => {
+    const receipt = await (await intake(request("/api/incidents", { demo: true }))).json();
+    const headers = { "X-Convoy-Exercise": receipt.demoAccess };
+    const { queue: [{ id }] } = await (await queue(request("/api/coordinator", undefined, headers))).json();
+    const assess = (values: object) => act(request("/api/coordinator", {
+      id, operation: { action: "assess", revision: 0, ...values },
+    }, headers));
+
+    const firstRoad = exercise.roads[0]!;
+    const duplicate = await assess({ roads: [firstRoad, { ...firstRoad, condition: "CLEAR" }] });
+    expect(duplicate.status).toBe(400);
+    expect(await duplicate.json()).toMatchObject({ error: "Route IDs must be unique" });
+
+    const wrongPhoto = await assess({
+      roads: [],
+      photoDataUrl: "data:image/png;base64,iVBORw0KGgo=",
+      photoRouteId: "unknown-road",
+    });
+    expect(wrongPhoto.status).toBe(400);
+    expect(await wrongPhoto.json()).toMatchObject({ error: "Provide a photo and an existing route ID" });
+    expect(incidentStore().get(id)).toMatchObject({ status: "RECEIVED", revision: 0, assessment: null });
+  });
+
+  it("never substitutes a different warehouse for a missing stock scope", () => {
+    const store = createIncidentStore(":memory:");
+    try {
+      expect(() => store.warehouse("missing-exercise")).toThrow(/warehouse stock/);
+      expect(store.warehouse().stock).toEqual(initialStock);
+    } finally { store.close(); }
+  });
+
   it("accepts a Tamil landmark report without a pin and protects the live incident queue", async () => {
     vi.stubEnv("COORDINATOR_ACCESS_KEY", testKey);
     expect((await intake(request("/api/incidents", { ...report, landmark: "" }))).status).toBe(400);

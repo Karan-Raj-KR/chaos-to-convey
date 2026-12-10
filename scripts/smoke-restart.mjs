@@ -8,10 +8,14 @@ import { fileURLToPath } from "node:url";
 
 const builtRoutes = new URL("../.next/server/app/api/", import.meta.url);
 const require = createRequire(import.meta.url);
+const [phase, fixture] = process.argv.slice(2);
 
 async function request(route, { body, exercise, token, search = "" } = {}) {
-  const handler = require(fileURLToPath(new URL(`${route}/route.js`, builtRoutes))).routeModule.userland;
-  const req = new Request(`http://localhost/api/${route}${search}`, {
+  const viaHub = phase === "prepare";
+  const routeModule = viaHub ? "hub/[...path]" : route;
+  const handler = require(fileURLToPath(new URL(`${routeModule}/route.js`, builtRoutes))).routeModule.userland;
+  const urlPath = token ? `tracking/${token}` : route;
+  const req = new Request(`http://localhost/api/${viaHub ? "hub/" : ""}${urlPath}${search}`, {
     method: body ? "POST" : "GET",
     headers: {
       ...(body ? { "Content-Type": "application/json" } : {}),
@@ -19,9 +23,9 @@ async function request(route, { body, exercise, token, search = "" } = {}) {
     },
     body: body ? JSON.stringify(body) : undefined,
   });
-  const response = body ? await handler.POST(req) : await handler.GET(req, token ? {
-    params: Promise.resolve({ token }),
-  } : undefined);
+  const params = viaHub ? { path: urlPath.split("/") } : token ? { token } : undefined;
+  const context = params ? { params: Promise.resolve(params) } : undefined;
+  const response = await handler[body ? "POST" : "GET"](req, context);
   assert.equal(response.status, route === "incidents" ? 201 : 200, `Unexpected response from ${route}`);
   return response.json();
 }
@@ -67,7 +71,7 @@ async function prepare(fixture) {
   assert.deepEqual(replay, confirmed);
   assert.equal(confirmed.warehouse.stock.insulinPacks, 0);
   writeFileSync(fixture, JSON.stringify({ receipt, id: entry.id, packet, stock: confirmed.warehouse.stock }), { mode: 0o600 });
-  console.log(`Before restart: clearance hold shown, alternate selected, proposal withheld, ${packet.length}-character packet confirmed once.`);
+  console.log(`Before restart via hub: clearance hold shown, alternate selected, proposal withheld, ${packet.length}-character packet confirmed once.`);
 }
 
 async function reopen(fixture) {
@@ -87,7 +91,6 @@ async function reopen(fixture) {
   console.log("After restart: same private link, confirmed packet and stock. Departure, delivery and the pending pack verified.");
 }
 
-const [phase, fixture] = process.argv.slice(2);
 if (phase === "prepare") await prepare(fixture);
 else if (phase === "reopen") await reopen(fixture);
 else {

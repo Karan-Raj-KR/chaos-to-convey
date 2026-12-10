@@ -243,7 +243,7 @@ export function Coordinator({ exercise }: { exercise?: string }) {
               value={accessKey}
               onChange={(e) => setAccessKey(e.target.value)}
               placeholder="Coordinator access key"
-              className="rounded-xl border border-[#dce3ef] bg-[#f8faff] px-3.5 py-2.5 font-mono text-xs text-slate-900 placeholder:text-slate-400 focus:border-[#473daf] focus:bg-white focus:outline-none"
+              className="rounded-xl border border-[#dce3ef] bg-[#f8faff] px-3.5 py-2.5 font-mono text-xs text-slate-900 placeholder:text-slate-600 focus:border-[#473daf] focus:bg-white focus:outline-none"
             />
             {error ? (
               <p role="alert" className="text-xs font-medium text-rose-700">
@@ -334,7 +334,13 @@ export function Coordinator({ exercise }: { exercise?: string }) {
         </p>
       ) : null}
 
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-[310px_1fr]">
+      {busy ? (
+        <p role="status" aria-live="polite" className="sr-only">
+          Updating coordinator incident state.
+        </p>
+      ) : null}
+
+      <div aria-busy={busy} className="grid grid-cols-1 gap-5 lg:grid-cols-[310px_1fr]">
         {/* Left: Incident Queue */}
         <aside
           aria-label="Incident queue"
@@ -354,6 +360,7 @@ export function Coordinator({ exercise }: { exercise?: string }) {
                 <button
                   key={row.id}
                   type="button"
+                  aria-pressed={active}
                   onClick={() => setSelectedId(row.id)}
                   className={`flex flex-col gap-1.5 rounded-2xl border p-3 text-left transition-all ${
                     active

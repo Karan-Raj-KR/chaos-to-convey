@@ -5,7 +5,7 @@ import { GET as GET_WAREHOUSE } from "@/app/api/warehouse/route";
 import { GET as GET_WEATHER } from "@/app/api/weather/route";
 import { demoIntake, ruleBasedTriage } from "@/lib/fallbacks/swarm";
 import { checkRateLimit, resetRateLimits } from "@/lib/rate-limit";
-import { fetchRoadRoute, haversineKm } from "@/lib/routing";
+import { haversineKm } from "@/lib/routing";
 import { sosIntakeSchema, warehouseInventorySchema } from "@/lib/schemas";
 import { decodeDispatchSms, encodeDispatchSms, inspectDispatchSms } from "@/lib/sms-codec";
 import { allocateStock, chennaiWarehouse, runSwarm, runSwarmBatch } from "@/lib/swarm";
@@ -284,35 +284,10 @@ describe("Chaos-to-Convoy core", () => {
     expect(p3Ambiguous.incidentType).toBe("UNKNOWN");
   });
 
-  it("converts OSRM GeoJSON driving routes and falls back cleanly on timeout", async () => {
-    const osrmFetch = vi.fn(async () => Response.json({
-      code: "Ok",
-      routes: [{
-        distance: 14500,
-        duration: 1320,
-        geometry: {
-          type: "LineString",
-          coordinates: [[77.5737, 12.9634], [77.515, 12.8855], [77.4856, 12.9141]],
-        },
-      }],
-    }));
-    vi.stubGlobal("fetch", osrmFetch);
-
-    const liveRoute = await fetchRoadRoute(
-      [[12.9634, 77.5737], [12.9141, 77.4856]],
-    );
-    expect(liveRoute.source).toBe("OSRM");
-    expect(liveRoute.distanceKm).toBe(14.5);
-    expect(liveRoute.durationMin).toBe(22);
-    expect(liveRoute.coordinates[0]).toEqual([12.9634, 77.5737]);
-
-    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("Offline")));
-    const fallbackRoute = await fetchRoadRoute(
-      [[12.9634, 77.5737], [12.9279, 77.6762]],
-    );
-    expect(fallbackRoute.source).toBe("FALLBACK");
-    expect(fallbackRoute.coordinates).toEqual([[12.9634, 77.5737], [12.9279, 77.6762]]);
-    expect(haversineKm([12.9634, 77.5737], [12.9141, 77.4856])).toBeGreaterThan(9);
+  it("measures hub proximity, including the same point and antipodal locations", () => {
+    expect(haversineKm([13.008, 80.215], [13.008, 80.215])).toBe(0);
+    expect(haversineKm([13.008, 80.215], [12.9783, 80.2188])).toBeCloseTo(3.33, 1);
+    expect(haversineKm([0, 0], [0, 180])).toBeCloseTo(20015, 0);
   });
 
   it("serves Open-Meteo telemetry via /api/weather and degrades cleanly on stale or failed responses", async () => {

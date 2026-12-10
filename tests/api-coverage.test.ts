@@ -8,9 +8,12 @@ import { POST as createIncident } from "@/app/api/incidents/route";
 import { POST as postSwarm } from "@/app/api/swarm/route";
 import { POST as postSwarmBatch } from "@/app/api/swarm/batch/route";
 import { GET as getWarehouse } from "@/app/api/warehouse/route";
+import { GET as getTracking } from "@/app/api/tracking/[token]/route";
 import { exercise } from "@/lib/chennai";
+import { createSessionCookie, isCoordinator, verifyAccessKey } from "@/lib/coordinator-auth";
 import { runSwarm } from "@/lib/swarm";
 import { incidentStore } from "@/lib/incident-store";
+import { checkRateLimit, extractClientKey, resetRateLimits } from "@/lib/rate-limit";
 
 
 const mockGenerateContent = vi.hoisted(() => vi.fn());
@@ -37,29 +40,6 @@ function makeWeatherResponse() {
         weather_code: 63,
         wind_speed_10m: 22.5,
       },
-    }),
-    { status: 200, headers: { "Content-Type": "application/json" } },
-  );
-}
-
-function makeOsrmResponse(lon1 = 80.2082, lat1 = 13.0067, lon2 = 80.2209, lat2 = 12.9784) {
-  return new Response(
-    JSON.stringify({
-      code: "Ok",
-      routes: [
-        {
-          distance: 5400,
-          duration: 780,
-          geometry: {
-            type: "LineString",
-            coordinates: [
-              [lon1, lat1],
-              [(lon1 + lon2) / 2, (lat1 + lat2) / 2],
-              [lon2, lat2],
-            ],
-          },
-        },
-      ],
     }),
     { status: 200, headers: { "Content-Type": "application/json" } },
   );
@@ -131,7 +111,7 @@ describe("API routes & stores coverage", () => {
       vi.fn(async (input: string | URL) => {
         const url = String(input);
         if (url.includes("open-meteo.com")) return makeWeatherResponse();
-        return makeOsrmResponse();
+        throw new Error("Unexpected network request in API test");
       }),
     );
   });
@@ -406,5 +386,48 @@ describe("API routes & stores coverage", () => {
       { params: Promise.resolve({ path: ["unknown"] }) },
     );
     expect(notFoundPost.status).toBe(404);
+  });
+
+  it("enforces constant-time auth verification, bounded rate limiting, and tracking rejection", async () => {
+    expect(verifyAccessKey("short")).toBe(false);
+    expect(verifyAccessKey("chennai-ops-secret-key-wrong-length-attempt")).toBe(false);
+    expect(verifyAccessKey("chennai-ops-secret-key")).toBe(true);
+
+    const validCookie = createSessionCookie().split(";")[0] ?? "";
+    expect(
+      isCoordinator(new Request("http://localhost/api/coordinator", { headers: { cookie: validCookie } })),
+    ).toBe(true);
+
+    const [payload] = validCookie.replace("convoy_coord_session=", "").split(".");
+    expect(
+      isCoordinator(
+        new Request("http://localhost/api/coordinator", {
+          headers: { cookie: `convoy_coord_session=${payload}.tamperedSig` },
+        }),
+      ),
+    ).toBe(false);
+
+    resetRateLimits();
+    for (let i = 0; i < 2050; i += 1) {
+      checkRateLimit(`ip-${i}`, 5, 60_000, 10_000);
+    }
+    const blocked = checkRateLimit("burst-ip", 1, 60_000, 10_000);
+    expect(blocked.allowed).toBe(true);
+    const second = checkRateLimit("burst-ip", 1, 60_000, 10_500);
+    expect(second.allowed).toBe(false);
+    expect(second.retryAfterSeconds).toBeGreaterThan(0);
+
+    expect(
+      extractClientKey(
+        new Request("http://localhost/", {
+          headers: { "x-forwarded-for": `${"1.2.3.4,".repeat(20)}5.6.7.8` },
+        }),
+      ).length,
+    ).toBeLessThanOrEqual(64);
+
+    const invalidTrack = await getTracking(new Request("http://localhost/api/tracking/bad"), {
+      params: Promise.resolve({ token: "bad" }),
+    });
+    expect(invalidTrack.status).toBe(404);
   });
 });

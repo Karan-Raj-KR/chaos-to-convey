@@ -3,6 +3,7 @@ import { isCoordinator } from "@/lib/coordinator-auth";
 import { BadRequest, privateJson, readJson } from "@/lib/http";
 import { IncidentConflict, incidentStore } from "@/lib/incident-store";
 import { operatorActionSchema, referenceFor, tokenSchema, type Incident } from "@/lib/incidents";
+import { sosIntakeSchema } from "@/lib/schemas";
 import { runSwarm } from "@/lib/swarm";
 
 export const runtime = "nodejs";
@@ -19,6 +20,13 @@ function authorize(request: Request): Incident | null {
   }
   if (!isCoordinator(request)) throw new BadRequest("Sign in to the coordinator console.", 401);
   return null;
+}
+
+function findAccessibleIncident(id: string, exercise: Incident | null): Incident {
+  const incident = exercise?.id === id ? exercise
+    : exercise ? null : incidentStore().get(id);
+  if (!incident || (!exercise && incident.demo)) throw new BadRequest("Request not found.", 404);
+  return incident;
 }
 
 function details(incident: Incident) {
@@ -47,17 +55,7 @@ export async function GET(request: Request) {
   try {
     const exercise = authorize(request);
     const id = new URL(request.url).searchParams.get("id");
-    if (id) {
-      const incident = exercise
-        ? exercise.id === id
-          ? exercise
-          : null
-        : incidentStore().get(id);
-      if (!incident || (!exercise && incident.demo)) {
-        return privateJson({ error: "Request not found." }, 404);
-      }
-      return privateJson(details(incident));
-    }
+    if (id) return privateJson(details(findAccessibleIncident(id, exercise)));
 
     const queue = exercise
       ? [
@@ -94,41 +92,33 @@ export async function POST(request: Request) {
       );
     }
     const { id, operation } = parsed.data;
-    const incident = exercise
-      ? exercise.id === id
-        ? exercise
-        : null
-      : incidentStore().get(id);
-    if (!incident || (!exercise && incident.demo)) {
-      return privateJson({ error: "Request not found." }, 404);
-    }
+    const incident = findAccessibleIncident(id, exercise);
     const store = incidentStore();
     if (operation.action !== "assess") {
       return privateJson(details(store.act(id, operation)));
     }
 
-    const reviewing = store.beginReview(id, operation);
-    const { sosText, languageHint, landmark, pin } = reviewing.report;
-    const location = landmark || (pin ? "Citizen-reported pin" : undefined);
-    const assessment = await runSwarm(
-      {
-        sosText,
-        languageHint,
-        routes: reviewing.roads,
-        ...(operation.photoDataUrl ? { photoDataUrl: operation.photoDataUrl } : {}),
-        ...(operation.photoDataUrl && operation.photoRouteId
-          ? { photoRouteId: operation.photoRouteId }
-          : {}),
-      },
-      {
-        demo: reviewing.demo,
-        preview: true,
-        city: "Chennai",
-        warehouse: store.warehouse(reviewing.demo ? id : "live"),
-        triage: operation.correction,
-        location,
-      },
-    );
+    const { sosText, languageHint, landmark, pin } = incident.report;
+    const evidence = sosIntakeSchema.safeParse({
+      sosText,
+      languageHint,
+      routes: operation.roads.length ? operation.roads : incident.roads,
+      photoDataUrl: operation.photoDataUrl,
+      photoRouteId: operation.photoRouteId,
+    });
+    if (!evidence.success) {
+      throw new BadRequest(evidence.error.issues[0]?.message ?? "Invalid road evidence.");
+    }
+
+    const reviewing = store.beginReview(id, { ...operation, roads: evidence.data.routes });
+    const assessment = await runSwarm(evidence.data, {
+      demo: reviewing.demo,
+      preview: true,
+      city: "Chennai",
+      warehouse: store.warehouse(reviewing.demo ? id : "live"),
+      triage: operation.correction,
+      location: landmark || (pin ? "Citizen-reported pin" : undefined),
+    });
     return privateJson(details(store.finishReview(id, reviewing.revision, assessment)));
   } catch (error) {
     return failure(error);

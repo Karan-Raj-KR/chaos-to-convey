@@ -35,7 +35,6 @@ export const chennaiWarehouse = {
   hubId: reliefHub.id,
   stock: initialStock,
 } satisfies WarehouseInventory;
-export const bengaluruWarehouse = chennaiWarehouse;
 
 const LOCALITY_COORDS: Record<string, [number, number]> = {
   // Chennai flood zones
@@ -262,7 +261,7 @@ export async function runSwarm(intake: SosIntake, options: RunSwarmOptions = {})
     options.warehouse ??
       (options.hubs?.[0]
         ? { hubId: options.hubs[0].hubId, stock: options.hubs[0].stock }
-        : options.city === "Bengaluru" ? bengaluruWarehouse : chennaiWarehouse),
+        : chennaiWarehouse),
   );
   const ask = geminiAgent(demo);
   const auditTrail: AgentMessage[] = [];

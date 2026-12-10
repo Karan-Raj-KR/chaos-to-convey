@@ -172,12 +172,13 @@ export function CitizenTracking({ token }: { token: string }) {
           return (
             <li
               key={step.status}
+              aria-current={isCurrent ? "step" : undefined}
               className={`rounded-2xl border px-4 py-3 transition-colors ${
                 isCurrent
                   ? "border-emerald-300 bg-emerald-50/75"
                   : isReached
                     ? "border-slate-200 bg-slate-50/80"
-                    : "border-slate-200/60 bg-white/50 opacity-55"
+                    : "border-slate-200/80 bg-white opacity-80"
               }`}
             >
               <div className="flex items-center justify-between">

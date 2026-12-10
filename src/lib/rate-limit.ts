@@ -8,7 +8,22 @@ interface Bucket {
   timestamps: number[];
 }
 
+const MAX_BUCKETS = 2000;
 const buckets = new Map<string, Bucket>();
+
+function pruneExpiredBuckets(cutoff: number): void {
+  for (const [bucketKey, bucket] of buckets) {
+    bucket.timestamps = bucket.timestamps.filter((ts) => ts > cutoff);
+    if (bucket.timestamps.length === 0) {
+      buckets.delete(bucketKey);
+    }
+  }
+  while (buckets.size >= MAX_BUCKETS) {
+    const oldestKey = buckets.keys().next().value;
+    if (!oldestKey) break;
+    buckets.delete(oldestKey);
+  }
+}
 
 export function checkRateLimit(
   key: string,
@@ -16,8 +31,12 @@ export function checkRateLimit(
   windowMs = 60_000,
   now = Date.now(),
 ): RateLimitResult {
-  const bucket = buckets.get(key) ?? { timestamps: [] };
   const cutoff = now - windowMs;
+  if (!buckets.has(key) && buckets.size >= MAX_BUCKETS) {
+    pruneExpiredBuckets(cutoff);
+  }
+
+  const bucket = buckets.get(key) ?? { timestamps: [] };
   bucket.timestamps = bucket.timestamps.filter((ts) => ts > cutoff);
 
   if (bucket.timestamps.length >= limit) {
@@ -41,7 +60,9 @@ export function resetRateLimits(): void {
 }
 
 export function extractClientKey(request: Request): string {
-  const forwarded = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim();
+  const cfIp = request.headers.get("cf-connecting-ip")?.trim();
   const realIp = request.headers.get("x-real-ip")?.trim();
-  return forwarded || realIp || "local-client";
+  const forwarded = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim();
+  const raw = cfIp || realIp || forwarded || "local-client";
+  return raw.slice(0, 64);
 }

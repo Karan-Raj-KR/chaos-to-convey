@@ -328,18 +328,10 @@ export function createIncidentStore(dbPath: string): IncidentStore {
     },
 
     warehouse(scope = "live") {
-      const targetScope = scope === "live" ? "live" : scope;
-      const row =
-        (db
-          .prepare(`SELECT * FROM warehouse_stock WHERE scope = ?`)
-          .get(targetScope) as WarehouseRow | undefined) ??
-        (db
-          .prepare(`SELECT * FROM warehouse_stock WHERE scope = 'live'`)
-          .get() as WarehouseRow | undefined);
-
-      if (!row) {
-        return { hubId: reliefHub.id, stock: { ...initialStock } };
-      }
+      const row = db
+        .prepare(`SELECT * FROM warehouse_stock WHERE scope = ?`)
+        .get(scope) as WarehouseRow | undefined;
+      if (!row) throw new IncidentConflict("No warehouse stock was found for this scope.");
       return {
         hubId: row.hub_id,
         stock: {

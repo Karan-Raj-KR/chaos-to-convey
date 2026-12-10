@@ -1,13 +1,14 @@
 import { isDemoOnly } from "@/lib/deployment";
 import { GoogleGenAI } from "@google/genai/node";
 import { z } from "zod";
-import { privateJson, readJson } from "@/lib/http";
+import { BadRequest, privateJson, readJson } from "@/lib/http";
 import { checkRateLimit, extractClientKey } from "@/lib/rate-limit";
 
 export const runtime = "nodejs";
 export const maxDuration = 30;
 
 const MAX_AUDIO_BYTES = 2 * 1024 * 1024;
+const MAX_DATA_URL_LENGTH = 4 * Math.ceil(MAX_AUDIO_BYTES / 3) + 64;
 const ALLOWED_AUDIO_MIMES = new Set([
   "audio/webm",
   "audio/mp4",
@@ -19,7 +20,7 @@ const ALLOWED_AUDIO_MIMES = new Set([
 const audioIntakeSchema = z.strictObject({
   audioDataUrl: z
     .string()
-    .max(4 * Math.ceil(MAX_AUDIO_BYTES / 3) + 64)
+    .max(MAX_DATA_URL_LENGTH)
     .refine((value) => {
       const match =
         /^data:(audio\/(?:webm|mp4|ogg|wav|mpeg))(?:;codecs=[A-Za-z0-9,._-]+)?;base64,([A-Za-z0-9+/]+={0,2})$/.exec(
@@ -57,9 +58,10 @@ export async function POST(request: Request): Promise<Response> {
 
   let body: unknown;
   try {
-    body = await readJson(request);
-  } catch {
-    return privateJson({ error: "Expected a valid JSON audio payload." }, 400);
+    body = await readJson(request, MAX_DATA_URL_LENGTH + 256);
+  } catch (error) {
+    if (error instanceof BadRequest) return privateJson({ error: error.message }, error.status);
+    throw error;
   }
 
   const parsed = audioIntakeSchema.safeParse(body);

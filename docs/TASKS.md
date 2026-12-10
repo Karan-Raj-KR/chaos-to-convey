@@ -56,3 +56,5 @@
 - [ ] Record an unbriefed participant's two-device walkthrough and offline phone handoff. Browser access was unavailable in this session.
 
 - [x] Publish automated hold reasons to citizen tracking. Verify a blocked-road hold, alternate, and restart in the compiled app, with 29 passing tests.
+
+- [x] Consolidate coordinator road evidence validation, reject missing warehouse scopes, and remove unused external routing. Verify 32 tests and the compiled hub-to-direct restart scenario.

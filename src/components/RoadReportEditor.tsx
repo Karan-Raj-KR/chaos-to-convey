@@ -84,6 +84,7 @@ export function RoadReportEditor({
               type="button"
               disabled={assigned || busy}
               onClick={() => onToggleCondition(road.id)}
+              aria-label={`Toggle condition for ${road.id} (${road.directions}), currently ${road.condition}`}
               className="flex items-center justify-between rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2 text-left font-mono text-xs transition-colors hover:border-slate-300 hover:bg-white disabled:opacity-50"
             >
               <span className="truncate text-slate-800">
@@ -113,7 +114,7 @@ export function RoadReportEditor({
               aria-label="New road ID"
               value={newRoadId}
               onChange={(e) => setNewRoadId(e.target.value)}
-              className="rounded-xl border border-slate-200 bg-slate-50/80 px-2.5 py-1.5 text-slate-900 placeholder:text-slate-400 focus:border-slate-400 focus:bg-white focus:outline-none"
+              className="rounded-xl border border-slate-200 bg-slate-50/80 px-2.5 py-1.5 text-slate-900 placeholder:text-slate-600 focus:border-slate-400 focus:bg-white focus:outline-none"
             />
             <input
               type="text"
@@ -121,7 +122,7 @@ export function RoadReportEditor({
               aria-label="New road directions"
               value={newRoadDir}
               onChange={(e) => setNewRoadDir(e.target.value)}
-              className="rounded-xl border border-slate-200 bg-slate-50/80 px-2.5 py-1.5 text-slate-900 placeholder:text-slate-400 focus:border-slate-400 focus:bg-white focus:outline-none"
+              className="rounded-xl border border-slate-200 bg-slate-50/80 px-2.5 py-1.5 text-slate-900 placeholder:text-slate-600 focus:border-slate-400 focus:bg-white focus:outline-none"
             />
             <select
               aria-label="New road condition"

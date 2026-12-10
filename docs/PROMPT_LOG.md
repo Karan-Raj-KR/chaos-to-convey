@@ -80,3 +80,9 @@ Live previews now read the coordinator SQLite ledger and do not release a driver
 The user asked to improve the submission and curate the prompt log. This edition retains the implementation prompts, the project pivot, verified milestones, and open limitations.
 
 A blocked assessment now updates citizen tracking with a specific hold reason. The production smoke opens with every route blocked, checks that no packet is issued, clears an alternate, confirms the 74-character SMS, and resumes delivery in a new process. The production webpack build, TypeScript, lint, and all 29 Vitest tests passed. An independent phone walkthrough remains pending.
+
+## Code quality follow-up
+
+The evaluation identified code quality as the weakest category. The coordinator now validates road and photo evidence with the same schema as standalone assessment, before changing incident state. Missing warehouse scopes fail closed. Removed the unused external routing integration and its test fixtures, and aligned the voice upload limit with its schema.
+
+Verified 32 tests, lint, TypeScript, and the production webpack build. The restart smoke created and confirmed the exercise through the compiled API hub, then reopened it through the direct handlers in a fresh process. The submission evaluator was not rerun.

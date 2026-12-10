@@ -191,6 +191,7 @@ export function VoiceIntakeControls({
       <button
         type="button"
         onClick={toggleMic}
+        aria-pressed={isListening}
         disabled={!speechSupported && !isListening}
         aria-label={isListening ? "Stop voice dictation" : "Dictate SOS via microphone"}
         className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-slate-900 disabled:opacity-45 ${
@@ -210,6 +211,7 @@ export function VoiceIntakeControls({
       <button
         type="button"
         onClick={() => void toggleGeminiAudioNote()}
+        aria-pressed={isRecordingAudio}
         disabled={(!mediaRecorderSupported && !isRecordingAudio) || isTranscribingAudio}
         aria-label={
           isRecordingAudio

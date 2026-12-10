@@ -1,12 +1,21 @@
-import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
+import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 
 import { isDemoOnly } from "./deployment";
 
 const COOKIE_NAME = "convoy_coord_session";
+const SESSION_TTL_MS = 8 * 60 * 60 * 1000;
 const fallbackSigningSecret = randomBytes(32).toString("hex");
 
-function signingSecret(): string {
-  return process.env.COORDINATOR_SESSION_SECRET?.trim() || process.env.COORDINATOR_ACCESS_KEY?.trim() || fallbackSigningSecret;
+function signingKey(): Buffer {
+  const raw =
+    process.env.COORDINATOR_SESSION_SECRET?.trim() ||
+    process.env.COORDINATOR_ACCESS_KEY?.trim() ||
+    fallbackSigningSecret;
+  return createHmac("sha256", "convoy-session-key-v1").update(raw).digest();
+}
+
+function sha256Digest(value: string): Buffer {
+  return createHash("sha256").update(value).digest();
 }
 
 function parseCookies(header: string | null): Record<string, string> {
@@ -23,20 +32,17 @@ function parseCookies(header: string | null): Record<string, string> {
 }
 
 function sign(payload: string): string {
-  return createHmac("sha256", signingSecret()).update(payload).digest("base64url");
+  return createHmac("sha256", signingKey()).update(payload).digest("base64url");
 }
 
 export function verifyAccessKey(candidate: string): boolean {
   const expected = process.env.COORDINATOR_ACCESS_KEY?.trim();
   if (isDemoOnly() || !expected || !candidate) return false;
-  const a = Buffer.from(candidate);
-  const b = Buffer.from(expected);
-  if (a.length !== b.length) return false;
-  return timingSafeEqual(a, b);
+  return timingSafeEqual(sha256Digest(candidate), sha256Digest(expected));
 }
 
 export function createSessionCookie(): string {
-  const exp = Date.now() + 8 * 60 * 60 * 1000;
+  const exp = Date.now() + SESSION_TTL_MS;
   const payload = Buffer.from(JSON.stringify({ role: "coordinator", exp })).toString("base64url");
   const sig = sign(payload);
   const secure = process.env.NODE_ENV === "production" ? "; Secure" : "";
@@ -63,7 +69,13 @@ export function isCoordinator(request: Request): boolean {
       role?: string;
       exp?: number;
     };
-    return parsed.role === "coordinator" && typeof parsed.exp === "number" && parsed.exp > Date.now();
+    const now = Date.now();
+    return (
+      parsed.role === "coordinator" &&
+      typeof parsed.exp === "number" &&
+      parsed.exp > now &&
+      parsed.exp <= now + SESSION_TTL_MS + 60_000
+    );
   } catch {
     return false;
   }

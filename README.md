@@ -79,7 +79,7 @@ src/
     ├── incidents.ts                   # Lifecycle Zod schemas, capability tokens, projections
     ├── coordinator-auth.ts            # Timing-safe access key & HMAC-SHA256 session cookies
     ├── sms-codec.ts                   # <=160-char GSM-7 encoder, decoder, CRC-16 & field inspector
-    ├── chennai.ts / weather.ts / routing.ts # Chennai landmarks, Open-Meteo, OSRM routing
+    ├── chennai.ts / weather.ts / routing.ts # Chennai landmarks, Open-Meteo, hub distance
     ├── demo-hubs.ts / rate-limit.ts / schemas.ts / types.ts / fallbacks/swarm.ts
 scripts/
 └── deploy-cloudrun.sh                 # Synthetic exercise deployment to Cloud Run (with Dockerfile)
@@ -146,7 +146,7 @@ docker run --rm --name convoy -p 127.0.0.1:8080:8080 \
 
 Reuse `convoy-data` after stopping or replacing the container. Keep the database and WAL on the same volume. Use HTTPS for a remote live installation.
 
-`scripts/deploy-cloudrun.sh` deploys the synthetic Chennai exercise with disposable storage. That deployment accepts demo reports only and turns off live coordinator sign-in. For live public use, provision a durable transactional store.
+The supplied Vercel and Cloud Run configurations use ephemeral storage by default. Set `CONVOY_DEMO_ONLY=1` for a public exercise so it accepts only synthetic reports. For a live public deployment, use a durable transactional store.
 
 ## Security & Accessibility
 
