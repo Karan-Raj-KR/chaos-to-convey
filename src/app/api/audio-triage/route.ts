@@ -81,7 +81,7 @@ export async function POST(request: Request): Promise<Response> {
 
   const [header, base64Data] = parsed.data.audioDataUrl.split(",", 2);
   const mimeType = header?.slice("data:".length).split(";")[0] ?? "audio/webm";
-  const model = process.env.GEMINI_MODEL?.trim() || "gemini-2.5-flash";
+  const model = process.env.GEMINI_MODEL?.trim() || "gemini-3.5-flash-lite";
   const rawJsonSchema = z.toJSONSchema(audioTranscriptSchema) as Record<string, unknown>;
   const responseJsonSchema = Object.fromEntries(
     Object.entries(rawJsonSchema).filter(([key]) => key !== "$schema"),

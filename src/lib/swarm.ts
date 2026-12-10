@@ -140,7 +140,7 @@ type RunAgent = <Schema extends z.ZodType>(
 function geminiAgent(demo: boolean): RunAgent {
   const apiKey = process.env.GEMINI_API_KEY?.trim();
   const client = !demo && apiKey ? new GoogleGenAI({ apiKey }) : undefined;
-  const model = process.env.GEMINI_MODEL?.trim() || "gemini-2.5-flash";
+  const model = process.env.GEMINI_MODEL?.trim() || "gemini-3.5-flash-lite";
 
   return async (agent, schema, instruction, evidence, attachments = []) => {
     if (!client) return undefined;
@@ -309,7 +309,7 @@ export async function runSwarm(intake: SosIntake, options: RunSwarmOptions = {})
   const hazardAdvice = await ask(
     "HazardAgent",
     hazardAssessmentSchema,
-    "Challenge every proposed route. Return an explicit veto with the supplied route ID for flooded, closed or unverified routes, or any route contradicted by the SOS, road notes, weather or photo. Never infer passability from city weather. If a photo is supplied, summarize visible road conditions in photoFindings and veto the associated route if hazardous or ambiguous (all proposed routes if unassigned). Do not invent routes.",
+    "Evaluate each proposed route carefully. Return an explicit veto with the supplied route ID ONLY for routes whose condition is FLOODED, CLOSED, or UNKNOWN, or whose notes, weather, attached photo, or SOS text directly indicate danger on that corridor. Do NOT veto a CLEAR route without direct hazard evidence. If a photo is supplied, summarize visible road conditions in photoFindings and veto the associated route if hazardous or ambiguous (all proposed routes if unassigned). Do not invent routes.",
     { sosText, triage, routes, weather, photoRouteId },
     photoPart(photoDataUrl),
   );
