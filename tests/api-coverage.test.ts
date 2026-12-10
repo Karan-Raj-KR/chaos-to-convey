@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { POST as loginSession, GET as checkSession, DELETE as logoutSession } from "@/app/api/coordinator/session/route";
+import { DELETE as hubDelete, GET as hubGet, POST as hubPost } from "@/app/api/hub/[...path]/route";
 import { POST as createIncident } from "@/app/api/incidents/route";
 import { POST as postSwarm } from "@/app/api/swarm/route";
 import { POST as postSwarmBatch } from "@/app/api/swarm/batch/route";
@@ -357,5 +358,53 @@ describe("API routes & stores coverage", () => {
     expect(summaries.length).toBeGreaterThanOrEqual(1);
     expect(summaries[0]?.location).toBe("Velachery MRTS");
     expect(summaries[0]?.reference).toMatch(/^CNV-/);
+  });
+
+  it("routes /api/hub/[...path] across incidents, tracking, coordinator, session, weather, and 404", async () => {
+    const weatherRes = await hubGet(new Request("http://localhost/api/hub/weather"), {
+      params: Promise.resolve({ path: ["weather"] }),
+    });
+    expect(weatherRes.status).toBe(200);
+
+    const createdRes = await hubPost(
+      new Request("http://localhost/api/hub/incidents", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ demo: true }),
+      }),
+      { params: Promise.resolve({ path: ["incidents"] }) },
+    );
+    expect(createdRes.status).toBe(201);
+    const created = (await createdRes.json()) as { tracking: string; demoAccess: string };
+
+    const trackRes = await hubGet(
+      new Request(`http://localhost/api/hub/tracking/${created.tracking}`),
+      { params: Promise.resolve({ path: ["tracking", created.tracking] }) },
+    );
+    expect(trackRes.status).toBe(200);
+
+    const coordRes = await hubGet(
+      new Request("http://localhost/api/hub/coordinator", {
+        headers: { "X-Convoy-Exercise": created.demoAccess },
+      }),
+      { params: Promise.resolve({ path: ["coordinator"] }) },
+    );
+    expect(coordRes.status).toBe(200);
+
+    const logoutRes = await hubDelete(
+      new Request("http://localhost/api/hub/coordinator/session", { method: "DELETE" }),
+      { params: Promise.resolve({ path: ["coordinator", "session"] }) },
+    );
+    expect(logoutRes.status).toBe(200);
+
+    const notFoundGet = await hubGet(new Request("http://localhost/api/hub/unknown"), {
+      params: Promise.resolve({ path: ["unknown"] }),
+    });
+    expect(notFoundGet.status).toBe(404);
+    const notFoundPost = await hubPost(
+      new Request("http://localhost/api/hub/unknown", { method: "POST" }),
+      { params: Promise.resolve({ path: ["unknown"] }) },
+    );
+    expect(notFoundPost.status).toBe(404);
   });
 });

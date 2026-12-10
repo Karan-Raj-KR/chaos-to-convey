@@ -19,6 +19,22 @@ const cspDirectives = [
 const nextConfig: NextConfig = {
   output: "standalone",
   reactStrictMode: true,
+  async rewrites() {
+    if (!process.env.VERCEL) return [];
+    return {
+      beforeFiles: [
+        { source: "/api/incidents", destination: "/api/hub/incidents" },
+        { source: "/api/tracking/:token", destination: "/api/hub/tracking/:token" },
+        { source: "/api/coordinator", destination: "/api/hub/coordinator" },
+        { source: "/api/coordinator/session", destination: "/api/hub/coordinator/session" },
+        { source: "/api/swarm", destination: "/api/hub/swarm" },
+        { source: "/api/swarm/batch", destination: "/api/hub/swarm/batch" },
+        { source: "/api/warehouse", destination: "/api/hub/warehouse" },
+        { source: "/api/weather", destination: "/api/hub/weather" },
+        { source: "/api/audio-triage", destination: "/api/hub/audio-triage" },
+      ],
+    };
+  },
   async headers() {
     const securityHeaders = [
       { key: "X-Content-Type-Options", value: "nosniff" },
