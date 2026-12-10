@@ -1,0 +1,34 @@
+# Execution Checklist — Chaos-to-Convoy (3-Hour Sprint)
+
+## Setup (Completed Pre-Sprint)
+
+- [x] Ignore `graphify-out/` in `.gitignore` to stay under the 10MB GitHub limit
+- [x] Lock `docs/PRD.md`, `docs/ARCHITECTURE.md`, and `docs/TASKS.md`
+- [x] Scaffold Next.js (App Router) + TypeScript + Tailwind CSS
+- [x] Install `@google/genai`, `zod`, `lucide-react`, `leaflet`, `@types/leaflet`, `vitest`, `@vitest/ui`
+- [x] Verify `npm run build` passes on clean scaffold
+
+## Hour 1 — Core Loop (Schemas, SMS Codec & Swarm Skeleton)
+
+- [x] Define strict Zod schemas in `src/lib/schemas.ts` (intake, triage, hazard, inventory, dispatch, SMS packet)
+- [x] Seed the Bengaluru relief warehouse and hard scarcity limits in `src/lib/swarm.ts`
+- [x] Implement & unit-test `<= 160` char Offline SMS Encoder & Decoder (`src/lib/sms-codec.ts`) with Vitest
+- [x] Build `InventoryAgent` and `DispatchAgent` deterministic scarcity/veto logic + Vitest unit tests
+- [x] Build accessible semantic HTML shell + Bengaluru Leaflet map component
+
+## Hour 2 — AI + Live Weather + UI Polish
+
+- [x] Integrate four sequential server-side `@google/genai` structured calls and optional HazardAgent photo review with strict timeouts
+- [x] Integrate live Open-Meteo Bengaluru weather API with Zod validation & timeout handling
+- [x] Implement `POST /api/swarm` with explicit validation, degraded, and Stage Demo responses
+- [x] Connect the UI to `POST /api/swarm` and surface phase progress
+- [x] Add multilingual/voice SOS presets (English, Hinglish, Kannada) & Driver Offline SMS Decoder view
+- [ ] Run `ui-polish-auditor` pass (contrast, a11y landmarks, keyboard navigation, mobile 375px + 1280px projector)
+
+## Hour 3 — Test, Deploy & Pitch
+
+- [x] Run full `vitest` suite (+ coverage), `tsc --noEmit`, `npm run lint`, and `npm run build`
+- [ ] Execute final `deploy-smoke-test` with live `GEMINI_API_KEY` (production build & Open-Meteo smoke tests already passed in degraded/demo modes)
+- [ ] Deploy to Vercel / Google Cloud Run and verify live URL
+- [x] Populate `docs/PITCH.md` for Chaos-to-Convoy (complete 2 timed 90-second dry runs before stage)
+- [x] Sync `README.md`, `docs/ARCHITECTURE.md`, and `docs/PROMPT_LOG.md` with verified implementation

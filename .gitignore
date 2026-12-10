@@ -1,0 +1,29 @@
+# Environment secrets
+.env
+.env.local
+.env.*.local
+
+# Dependencies
+node_modules/
+.venv/
+__pycache__/
+*.pyc
+
+# Build & framework outputs
+.next/
+out/
+dist/
+build/
+.turbo/
+.vercel/
+coverage/
+*.tsbuildinfo
+next-env.d.ts
+
+# Logs & OS junk
+*.log
+npm-debug.log*
+.DS_Store
+
+# Graphify outputs (keep under 10MB GitHub limit)
+graphify-out/
