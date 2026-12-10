@@ -16,6 +16,11 @@ import type { RouteReport, Supplies, WarehouseInventory } from "@/lib/types";
 import { CargoList } from "./CargoList";
 import { RoadReportEditor } from "./RoadReportEditor";
 
+const PRIMARY_ACTION_CLASS =
+  "inline-flex items-center gap-1.5 rounded-full bg-emerald-700 px-4 py-2.5 text-xs font-semibold text-white shadow-sm hover:bg-emerald-800";
+const FIELD_INPUT_CLASS =
+  "rounded-xl border border-slate-200 bg-slate-50/80 px-2.5 py-1.5 text-slate-900 focus:border-slate-400 focus:bg-white focus:outline-none";
+
 const ReliefMap = dynamic(() => import("./ReliefMap"), {
   ssr: false,
   loading: () => (
@@ -203,7 +208,7 @@ export function IncidentDetail({
                   maxLength={120}
                   value={overrideLocality}
                   onChange={(e) => setOverrideLocality(e.target.value)}
-                  className="rounded-xl border border-slate-200 bg-slate-50/80 px-2.5 py-1.5 text-slate-900 focus:border-slate-400 focus:bg-white focus:outline-none"
+                  className={FIELD_INPUT_CLASS}
                 />
               </label>
               <label className="flex flex-col gap-1">
@@ -213,7 +218,7 @@ export function IncidentDetail({
                   onChange={(e) =>
                     setOverridePriority(e.target.value as "P1" | "P2" | "P3")
                   }
-                  className="rounded-xl border border-slate-200 bg-slate-50/80 px-2.5 py-1.5 text-slate-900 focus:border-slate-400 focus:bg-white focus:outline-none"
+                  className={FIELD_INPUT_CLASS}
                 >
                   <option value="P1">P1 (Immediate)</option>
                   <option value="P2">P2 (Urgent)</option>
@@ -403,7 +408,7 @@ export function IncidentDetail({
                     type="button"
                     disabled={busy}
                     onClick={() => void onAction({ action: "depart" })}
-                    className="inline-flex items-center gap-1.5 rounded-full bg-emerald-700 px-4 py-2.5 text-xs font-semibold text-white shadow-sm hover:bg-emerald-800"
+                    className={PRIMARY_ACTION_CLASS}
                   >
                     <Truck className="h-4 w-4" aria-hidden="true" />
                     Confirm Departure (On the Way)
@@ -414,7 +419,7 @@ export function IncidentDetail({
                     type="button"
                     disabled={busy}
                     onClick={() => void onAction({ action: "deliver" })}
-                    className="inline-flex items-center gap-1.5 rounded-full bg-emerald-700 px-4 py-2.5 text-xs font-semibold text-white shadow-sm hover:bg-emerald-800"
+                    className={PRIMARY_ACTION_CLASS}
                   >
                     <Check className="h-4 w-4" aria-hidden="true" />
                     Record Delivery
