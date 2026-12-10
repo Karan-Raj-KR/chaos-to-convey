@@ -1,7 +1,8 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { CloudRain, KeyRound, LogOut, RefreshCw, Wind } from "lucide-react";
+import { CloudRain, KeyRound, LogOut, Play, RefreshCw, Wind } from "lucide-react";
 import type { Incident, IncidentStatus, OperatorAction } from "@/lib/incidents";
 import type { WarehouseInventory, WeatherSnapshot } from "@/lib/types";
 import { IncidentDetail } from "./IncidentDetail";
@@ -17,6 +18,7 @@ interface QueueRow {
 }
 
 export function Coordinator({ exercise }: { exercise?: string }) {
+  const router = useRouter();
   const [queue, setQueue] = useState<QueueRow[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [detail, setDetail] = useState<Incident | null>(null);
@@ -144,6 +146,21 @@ export function Coordinator({ exercise }: { exercise?: string }) {
     await loadQueue();
   };
 
+  const handleLaunchDemoConsole = async () => {
+    setBusy(true);
+    setError(null);
+    const res = await requestData<{ demoAccess: string | null }>("/api/incidents", {
+      method: "POST",
+      body: { demo: true },
+    });
+    setBusy(false);
+    if (!res.ok || !res.data.demoAccess) {
+      setError(res.ok ? "Demo exercise capability missing." : res.error);
+      return;
+    }
+    router.push(`/coordinator?exercise=${encodeURIComponent(res.data.demoAccess)}`);
+  };
+
   if (needsAuth) {
     return (
       <section
@@ -182,18 +199,32 @@ export function Coordinator({ exercise }: { exercise?: string }) {
             {busy ? "VERIFYING..." : "UNLOCK CONSOLE"}
           </button>
         </form>
+
+        <div className="mt-4 border-t border-zinc-800 pt-4">
+          <p className="font-mono text-[10px] uppercase text-zinc-400">
+            NO ACCESS KEY? TRY ISOLATED STAGE EXERCISE
+          </p>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => void handleLaunchDemoConsole()}
+            className="mt-2 inline-flex w-full items-center justify-center gap-1.5 border border-amber-500/70 bg-amber-500/10 px-3 py-2 font-mono text-xs font-semibold uppercase text-amber-300 hover:bg-amber-500/20 disabled:opacity-50"
+          >
+            <Play className="h-3.5 w-3.5" aria-hidden="true" />
+            LAUNCH ISOLATED STAGE DEMO CONSOLE
+          </button>
+        </div>
       </section>
     );
   }
 
   return (
     <div className="flex flex-col gap-4">
-      {/* Live Chennai Open-Meteo Bar */}
       <div className="flex flex-wrap items-center justify-between gap-2 border border-zinc-800 bg-zinc-950 px-3 py-2 font-mono text-[11px]">
         <div className="flex flex-wrap items-center gap-2">
-          <span className="font-bold uppercase text-white">
-            {exercise ? "SCOPED STAGE EXERCISE" : "CHENNAI COORDINATOR CONSOLE"}
-          </span>
+          <h1 className="font-bold uppercase text-white">
+            {exercise ? "Scoped Stage Exercise" : "Chennai Coordinator Console"}
+          </h1>
           {weather.source !== "UNAVAILABLE" ? (
             <>
               <span className="inline-flex items-center gap-1 border border-zinc-800 bg-[#09090B] px-2 py-0.5 text-zinc-200">

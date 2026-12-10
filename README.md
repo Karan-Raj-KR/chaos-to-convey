@@ -117,17 +117,18 @@ npm run start         # Production server
 
 ## Verified Test & Smoke Results
 
-- **`npm run lint`:** Passed (`0` errors, `0` warnings).
+- **`npm run lint`:** Passed (`0` errors, `0` warnings, zero `eslint-disable` comments).
 - **`npm run typecheck`:** Passed (`tsc --noEmit`, `0` errors).
-- **`npm run test:coverage`:** `2` test files, **`22/22` tests passed**:
+- **`npm run test:coverage`:** `3` test files, **`26/26` tests passed** (`92.13%` statements, `93.15%` lines, `96.59%` functions across `src/lib` and `src/app/api`):
   - [tests/incidents.test.ts](tests/incidents.test.ts) (`5/5`): Tamil numerals & Tanglish fallback parsing, capability isolation (`demoAccess` rejected on `/api/tracking`, `tracking` rejected on `/api/coordinator`), full `RECEIVED -> WAITING -> REVIEW -> ASSIGNED -> EN_ROUTE -> DELIVERED` lifecycle, idempotent concurrent retries, cross-connection SQLite stock serialization, and stale/vetoed route rejection.
   - [tests/swarm.test.ts](tests/swarm.test.ts) (`17/17`): Zod intake/photo magic-byte validation, GSM-7 160-char SMS round-trip & 7-field anatomy inspection, CRC-16 tamper rejection, stock math, sequential 4-agent veto overrides, severe weather holds, malformed-JSON degradation, sliding-window rate limiter (`429`), Gemini Vision `photoFindings`, Gemini multimodal audio intake (`/api/audio-triage`), Google Maps handoff URLs, batch priority arbitration (`P1 > P2`), OSRM GeoJSON conversion/fallback, and `/api/weather` error degradation.
-- **`npm run build`:** Passed cleanly (`/`, `/coordinator`, `/driver`, `/track/[token]`, and all 8 API routes).
+  - [tests/api-coverage.test.ts](tests/api-coverage.test.ts) (`4/4`): Coordinator session cookie auth/logout (`GET/POST/DELETE /api/coordinator/session`), `/api/warehouse` auth & restock, `/api/swarm` `multiHub` failover (`MAA-RELIEF -> MAA-SOUTH`) + `withWarehouseLock` serialization, `/api/swarm/batch` live/demo validation, and `/api/incidents` error handling + SQLite `queueSummaries()`.
+- **`npm run build`:** Passed cleanly (`/`, `/coordinator`, `/driver`, `/track/[token]`, and all 9 API routes).
 - **Live HTTP Smoke Check (`next start`):** Verified security headers (`nosniff`, `DENY`, `no-referrer`), live Chennai Open-Meteo telemetry (`29.1°C`, `57% RH`), and the complete Stage Demo lifecycle from `POST /api/incidents` (`201`) -> concurrent `assign` (`200`/`200` idempotent) -> `depart` (`EN_ROUTE`) -> `deliver` (`DELIVERED`) with `74`-char SMS and `{ insulinPacks: 1 }` remaining pending.
 
 ## Security & Accessibility
 
-- **Security Headers & Rate Limiting:** `next.config.ts` sets `Content-Security-Policy`, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin`, and `Permissions-Policy`; `/api/incidents`, `/api/coordinator/session`, `/api/swarm`, and `/api/swarm/batch` enforce sliding-window rate limits (`429`).
+- **Security Headers & Rate Limiting:** `next.config.ts` sets `Content-Security-Policy` (no `'unsafe-eval'` in production), `Strict-Transport-Security`, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin`, and `Permissions-Policy`; `/api/incidents`, `/api/coordinator/session`, `/api/audio-triage`, `/api/swarm`, and `/api/swarm/batch` enforce sliding-window rate limits (`429`).
 - **Capability & Session Isolation:** Citizen tracking tokens and coordinator exercise tokens are SHA-256 hashed at rest and strictly separated; `/coordinator` requires `COORDINATOR_ACCESS_KEY` when outside an exercise link; Leaflet popups construct DOM nodes via `textContent` (no HTML injection).
 - **Accessibility:** Skip-to-content link, semantic `<header>`, `<main>`, `<nav>`, `<aside>`, `<section>`, `<article>` landmarks, `aria-label` / `aria-pressed` / `role="alert"` / `role="status"` attributes, and keyboard `focus-visible` outlines.
 

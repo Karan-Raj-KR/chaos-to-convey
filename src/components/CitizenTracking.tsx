@@ -65,18 +65,28 @@ export function CitizenTracking({ token }: { token: string }) {
     setLoading(false);
   }, [token]);
 
+  const isTerminal = data?.status === "DELIVERED";
+
   useEffect(() => {
     const initial = window.setTimeout(() => {
       void loadStatus();
     }, 0);
+    if (isTerminal) {
+      return () => {
+        window.clearTimeout(initial);
+      };
+    }
     const timer = window.setInterval(() => {
+      if (typeof document !== "undefined" && document.visibilityState === "hidden") {
+        return;
+      }
       void loadStatus();
     }, 5000);
     return () => {
       window.clearTimeout(initial);
       window.clearInterval(timer);
     };
-  }, [loadStatus]);
+  }, [loadStatus, isTerminal]);
 
   if (error && !data) {
     return (

@@ -42,4 +42,5 @@
 - [x] Track assignment, departure, delivery, and pending cargo and provide the offline driver SMS decoder
 - [x] Verify the production-rendered demo flow and 21 unit and integration tests, TypeScript, ESLint, and the Next.js production build
 - [x] Harden security headers (`next.config.ts`), rate limiting (`src/lib/rate-limit.ts`), XSS-safe Leaflet popups, and batch priority arbitration (`runSwarmBatch`)
+- [x] Benchmark hardening: extract `VoiceIntakeControls` & `RoadReportEditor`, remove all `eslint-disable`, tighten production CSP/HSTS, add SQLite `queueSummaries()`, fix `h1->h2->h3` hierarchy + 1-click `/coordinator` demo launch, and reach `26/26` passing tests (`92.13%` stmt / `93.15%` line V8 coverage)
 - [ ] Verify browser interaction visually in Chrome (blocked locally by macOS `DevToolsActivePort` `EPERM`) and deploy live URL with billed `GEMINI_API_KEY`

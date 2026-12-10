@@ -59,16 +59,23 @@ export async function GET(request: Request) {
       return privateJson(details(incident));
     }
 
-    const incidents = exercise ? [exercise] : incidentStore().queue();
+    const queue = exercise
+      ? [
+          {
+            id: exercise.id,
+            status: exercise.status,
+            created: exercise.created,
+            reference: referenceFor(exercise.id),
+            location:
+              exercise.assessment?.triage.locality ||
+              exercise.report.landmark ||
+              "Pinned location",
+            priority: exercise.assessment?.triage.priority ?? null,
+          },
+        ]
+      : incidentStore().queueSummaries();
     return privateJson({
-      queue: incidents.map(({ id: incidentId, status, report, assessment, created }) => ({
-        id: incidentId,
-        status,
-        created,
-        reference: referenceFor(incidentId),
-        location: assessment?.triage.locality || report.landmark || "Pinned location",
-        priority: assessment?.triage.priority ?? null,
-      })),
+      queue,
       warehouse: incidentStore().warehouse(exercise?.id),
     });
   } catch (error) {

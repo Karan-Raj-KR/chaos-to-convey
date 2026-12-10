@@ -40,6 +40,11 @@ export default function ReliefMap({ incident }: { incident: Incident }) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<L.Map | null>(null);
   const layersRef = useRef<L.LayerGroup | null>(null);
+  const incidentRef = useRef(incident);
+
+  useEffect(() => {
+    incidentRef.current = incident;
+  }, [incident]);
 
   useEffect(() => {
     const container = containerRef.current;
@@ -72,6 +77,13 @@ export default function ReliefMap({ incident }: { incident: Incident }) {
     };
   }, []);
 
+  const roadsSignature = incident.roads
+    .map((r) => `${r.id}:${r.condition}`)
+    .join("|");
+  const vetoesCount = incident.assessment?.vetoes.length ?? 0;
+  const decisionStatus = incident.assessment?.decision.status ?? null;
+  const triageLocality = incident.assessment?.triage.locality ?? null;
+
   useEffect(() => {
     const map = mapRef.current;
     const layers = layersRef.current;
@@ -80,7 +92,8 @@ export default function ReliefMap({ incident }: { incident: Incident }) {
     let cancelled = false;
 
     const draw = async () => {
-      const target = resolveIncidentPoint(incident);
+      const current = incidentRef.current;
+      const target = resolveIncidentPoint(current);
       const hubPoint = reliefHub.point;
       const midVeto: LatLngTuple = [
         (hubPoint[0] + target[0]) / 2 - 0.004,
@@ -92,14 +105,14 @@ export default function ReliefMap({ incident }: { incident: Incident }) {
       ];
 
       const hasVeto =
-        (incident.assessment?.vetoes.length ?? 0) > 0 ||
-        incident.roads.some((r) => r.condition !== "CLEAR");
+        vetoesCount > 0 ||
+        current.roads.some((r) => r.condition !== "CLEAR");
       const hasCleared =
-        incident.assessment?.decision.status === "DISPATCH" ||
-        incident.roads.some((r) => r.condition === "CLEAR");
+        decisionStatus === "DISPATCH" ||
+        current.roads.some((r) => r.condition === "CLEAR");
 
       const [clearRoute, vetoRoute] = await Promise.all([
-        hasCleared && !incident.demo
+        hasCleared && !current.demo
           ? fetchRoadRoute([hubPoint, midClear, target], [hubPoint, midClear, target])
           : Promise.resolve(
               hasCleared
@@ -111,7 +124,7 @@ export default function ReliefMap({ incident }: { incident: Incident }) {
                   }
                 : null,
             ),
-        hasVeto && !incident.demo
+        hasVeto && !current.demo
           ? fetchRoadRoute([hubPoint, midVeto, target], [hubPoint, midVeto, target])
           : Promise.resolve(
               hasVeto
@@ -144,7 +157,7 @@ export default function ReliefMap({ incident }: { incident: Incident }) {
 
       if (vetoRoute) {
         const vetoReasons =
-          incident.assessment?.vetoes.map((v) => `${v.routeId}: ${v.reason}`).join(" | ") ||
+          current.assessment?.vetoes.map((v) => `${v.routeId}: ${v.reason}`).join(" | ") ||
           "Flooded or unverified corridor";
         const vetoLine = L.polyline(vetoRoute.coordinates, {
           color: "#EF4444",
@@ -154,7 +167,7 @@ export default function ReliefMap({ incident }: { incident: Incident }) {
         });
         vetoLine.bindPopup(
           buildPopupElement(
-            incident.demo ? "SIMULATED DEMO VETOED ROAD" : "VETOED CORRIDOR",
+            current.demo ? "SIMULATED DEMO VETOED ROAD" : "VETOED CORRIDOR",
             [vetoReasons],
             "#FCA5A5",
           ),
@@ -163,7 +176,7 @@ export default function ReliefMap({ incident }: { incident: Incident }) {
       }
 
       if (clearRoute) {
-        const isDispatched = incident.assessment?.decision.status === "DISPATCH";
+        const isDispatched = current.assessment?.decision.status === "DISPATCH";
         const clearLine = L.polyline(clearRoute.coordinates, {
           color: isDispatched ? "#10B981" : "#A1A1AA",
           weight: isDispatched ? 3.5 : 2.5,
@@ -171,7 +184,7 @@ export default function ReliefMap({ incident }: { incident: Incident }) {
         });
         clearLine.bindPopup(
           buildPopupElement(
-            incident.demo
+            current.demo
               ? "SIMULATED DEMO ALTERNATE (SCHEMATIC)"
               : `CLEARED ROUTE (${clearRoute.source})`,
             [`${clearRoute.distanceKm} km · ~${clearRoute.durationMin} min`],
@@ -183,17 +196,17 @@ export default function ReliefMap({ incident }: { incident: Incident }) {
 
       const targetMarker = L.circleMarker(target, {
         radius: 8,
-        color: incident.status === "ASSIGNED" || incident.status === "EN_ROUTE" || incident.status === "DELIVERED" ? "#10B981" : "#F59E0B",
+        color: current.status === "ASSIGNED" || current.status === "EN_ROUTE" || current.status === "DELIVERED" ? "#10B981" : "#F59E0B",
         weight: 2.5,
         fillColor: "#09090B",
         fillOpacity: 0.9,
       });
       targetMarker.bindPopup(
         buildPopupElement(
-          `TARGET // ${incident.report.landmark || "Reported Pin"}`,
+          `TARGET // ${current.report.landmark || "Reported Pin"}`,
           [
             `${target[0].toFixed(4)}°N, ${target[1].toFixed(4)}°E`,
-            `Status: ${incident.status}`,
+            `Status: ${current.status}`,
           ],
         ),
       );
@@ -207,7 +220,7 @@ export default function ReliefMap({ incident }: { incident: Incident }) {
     return () => {
       cancelled = true;
     };
-  }, [incident]);
+  }, [incident.id, incident.revision, incident.status, roadsSignature, vetoesCount, decisionStatus, triageLocality]);
 
   return (
     <div className="relative h-[300px] w-full border border-zinc-800 bg-[#09090B]">

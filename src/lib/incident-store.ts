@@ -88,6 +88,15 @@ export interface IncidentCreateInput {
   pin?: { lat: number; lng: number } | null;
 }
 
+export interface IncidentQueueSummary {
+  id: string;
+  status: IncidentStatus;
+  created: string;
+  reference: string;
+  location: string;
+  priority: string | null;
+}
+
 export interface IncidentStore {
   create(input: IncidentCreateInput): {
     id: string;
@@ -98,6 +107,7 @@ export interface IncidentStore {
   };
   get(id: string): Incident | null;
   queue(): Incident[];
+  queueSummaries(): IncidentQueueSummary[];
   trackingView(trackingToken: string): TrackingProjection | null;
   exercise(demoAccessToken: string): Incident | null;
   warehouse(scope?: string): WarehouseInventory;
@@ -257,6 +267,37 @@ export function createIncidentStore(dbPath: string): IncidentStore {
         .prepare(`SELECT * FROM incidents WHERE demo = 0 ORDER BY created DESC`)
         .all() as unknown as IncidentRow[];
       return rows.map(mapIncident);
+    },
+
+    queueSummaries() {
+      const rows = db
+        .prepare(
+          `SELECT id,
+                  status,
+                  created,
+                  json_extract(report_json, '$.landmark') AS landmark,
+                  json_extract(assessment_json, '$.triage.locality') AS locality,
+                  json_extract(assessment_json, '$.triage.priority') AS priority
+           FROM incidents
+           WHERE demo = 0
+           ORDER BY created DESC`,
+        )
+        .all() as Array<{
+        id: string;
+        status: string;
+        created: string;
+        landmark: string | null;
+        locality: string | null;
+        priority: string | null;
+      }>;
+      return rows.map((row) => ({
+        id: row.id,
+        status: row.status as IncidentStatus,
+        created: row.created,
+        reference: referenceFor(row.id),
+        location: row.locality || row.landmark || "Pinned location",
+        priority: row.priority ?? null,
+      }));
     },
 
     trackingView(trackingToken) {
