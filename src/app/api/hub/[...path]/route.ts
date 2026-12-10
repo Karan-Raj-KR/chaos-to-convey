@@ -46,8 +46,8 @@ export async function POST(request: Request, context: HubContext): Promise<Respo
   return privateJson({ error: "Not found." }, 404);
 }
 
-export async function DELETE(_request: Request, context: HubContext): Promise<Response> {
+export async function DELETE(request: Request, context: HubContext): Promise<Response> {
   const path = (await context.params).path ?? [];
-  if (path.join("/") === "coordinator/session") return deleteSession();
+  if (path.join("/") === "coordinator/session") return deleteSession(request);
   return privateJson({ error: "Not found." }, 404);
 }

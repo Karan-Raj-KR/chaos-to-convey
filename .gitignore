@@ -1,7 +1,6 @@
 # Environment secrets
-.env
-.env.local
-.env.*.local
+.env*
+!.env.example
 
 # Dependencies
 node_modules/
@@ -31,6 +30,3 @@ npm-debug.log*
 
 # Graphify outputs (keep under 10MB GitHub limit)
 graphify-out/
-
-# Local incident ledger
-.data/

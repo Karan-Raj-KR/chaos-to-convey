@@ -31,19 +31,7 @@ export default function ReliefMap({ incident }: { incident: Incident }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<L.Map | null>(null);
   const layersRef = useRef<L.LayerGroup | null>(null);
-  const incidentRef = useRef(incident);
-
   const { demo } = incident;
-  const roadsKey = incident.roads
-    .map((road) => `${road.id}:${road.condition}:${road.directions}`)
-    .join("|");
-  const vetoCount = incident.assessment?.vetoes.length ?? 0;
-  const decisionStatus = incident.assessment?.decision.status ?? "NONE";
-  const triageLocality = incident.assessment?.triage.locality ?? "";
-
-  useEffect(() => {
-    incidentRef.current = incident;
-  }, [incident]);
 
   useEffect(() => {
     const container = containerRef.current;
@@ -76,7 +64,6 @@ export default function ReliefMap({ incident }: { incident: Incident }) {
   }, [demo]);
 
   useEffect(() => {
-    const currentIncident = incidentRef.current;
     const map = mapRef.current;
     const layers = layersRef.current;
     if (!map || !layers) return;
@@ -93,43 +80,21 @@ export default function ReliefMap({ incident }: { incident: Incident }) {
       .addTo(layers)
       .bindPopup(label(`${reliefHub.name} (Primary Hub)`));
 
-    const point = resolveIncidentPoint(currentIncident);
+    const point = resolveIncidentPoint(incident);
     if (!point) {
       map.setView(hub, 12);
       return;
     }
 
     const hasHazard =
-      currentIncident.roads.some((r) => r.condition !== "CLEAR") ||
-      (currentIncident.assessment?.vetoes.length ?? 0) > 0;
-
-    // WeatherSwim-inspired translucent flood risk contour rings around the incident pin
-    const bands = hasHazard
-      ? [
-          { radius: 2200, color: "#10b981", fillOpacity: 0.08 },
-          { radius: 1350, color: "#f59e0b", fillOpacity: 0.13 },
-          { radius: 680, color: "#ef4444", fillOpacity: 0.18 },
-        ]
-      : [
-          { radius: 1700, color: "#0ea5e9", fillOpacity: 0.09 },
-          { radius: 800, color: "#10b981", fillOpacity: 0.14 },
-        ];
-    for (const band of bands) {
-      L.circle(point, {
-        radius: band.radius,
-        color: band.color,
-        weight: 1,
-        opacity: 0.38,
-        fillColor: band.color,
-        fillOpacity: band.fillOpacity,
-      }).addTo(layers);
-    }
+      incident.roads.some((r) => r.condition !== "CLEAR") ||
+      (incident.assessment?.vetoes.length ?? 0) > 0;
 
     const name =
-      currentIncident.report.landmark ||
-      currentIncident.assessment?.triage.locality ||
+      incident.report.landmark ||
+      incident.assessment?.triage.locality ||
       "Reported location";
-    const precision = currentIncident.report.pin ? "Reported pin" : "Approximate locality";
+    const precision = incident.report.pin ? "Reported pin" : "Approximate locality";
     L.circleMarker(point, {
       radius: 9,
       color: "#ffffff",
@@ -140,13 +105,13 @@ export default function ReliefMap({ incident }: { incident: Incident }) {
       .addTo(layers)
       .bindPopup(label(`${precision} · ${name}`));
 
-    if (currentIncident.demo) {
+    if (incident.demo) {
       const middle = [(hub[0] + point[0]) / 2, (hub[1] + point[1]) / 2] as const;
-      for (const road of currentIncident.roads) {
+      for (const road of incident.roads) {
         const vetoed =
           road.condition !== "CLEAR" ||
           Boolean(
-            currentIncident.assessment?.vetoes.some(
+            incident.assessment?.vetoes.some(
               ({ routeId }) => routeId === road.id,
             ),
           );
@@ -165,28 +130,21 @@ export default function ReliefMap({ incident }: { incident: Incident }) {
       maxZoom: 13,
       animate: false,
     });
-  }, [
-    incident.id,
-    incident.revision,
-    incident.status,
-    roadsKey,
-    vetoCount,
-    decisionStatus,
-    triageLocality,
-  ]);
+  }, [incident]);
 
   return (
     <figure className="overflow-hidden rounded-2xl border border-[#dce3ef] bg-white shadow-xs">
       <div
         ref={containerRef}
+        role="region"
         aria-label="Chennai relief hub and incident location"
         className="relative z-10 h-[310px] w-full bg-[#e9eff5]"
       />
       <figcaption className="flex flex-wrap items-center justify-between gap-2 border-t border-[#dce3ef] bg-white px-4 py-2.5 text-xs text-slate-600">
         <span>
           {demo
-            ? "Simulated offline vector grid & flood contour bands."
-            : "Live OpenStreetMap Chennai streets & incident contour overlay."}
+            ? "Exercise map. Road lines are schematic."
+            : "OpenStreetMap streets. Pins show the hub and reported or approximate location."}
         </span>
         <span className="flex flex-wrap items-center gap-3 font-mono text-[11px]">
           <span className="inline-flex items-center gap-1.5">

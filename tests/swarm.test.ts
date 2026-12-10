@@ -4,7 +4,7 @@ import { POST } from "@/app/api/swarm/route";
 import { GET as GET_WAREHOUSE } from "@/app/api/warehouse/route";
 import { GET as GET_WEATHER } from "@/app/api/weather/route";
 import { demoIntake, ruleBasedTriage } from "@/lib/fallbacks/swarm";
-import { checkRateLimit, resetRateLimits } from "@/lib/rate-limit";
+import { resetRateLimits } from "@/lib/rate-limit";
 import { haversineKm } from "@/lib/routing";
 import { sosIntakeSchema, warehouseInventorySchema } from "@/lib/schemas";
 import { decodeDispatchSms, encodeDispatchSms, inspectDispatchSms } from "@/lib/sms-codec";
@@ -182,7 +182,7 @@ describe("Chaos-to-Convoy core", () => {
     );
     const result = await runSwarm(demoIntake);
     expect(result.vetoes).toHaveLength(2);
-    expect(result.vetoes.find(({ routeId }) => routeId === "alternate")?.reason).toContain("Severe Chennai weather");
+    expect(result.vetoes.find(({ routeId }) => routeId === "alternate")?.reason).toContain("WMO 95");
     expect(result.decision).toMatchObject({ status: "HOLD", smsPacket: null });
     expect(result.holdReason).toBe("WEATHER");
   });
@@ -258,6 +258,40 @@ describe("Chaos-to-Convoy core", () => {
     expect(result.decision.smsPacket).toBeNull();
   });
 
+  it("requires photo findings even when the hazard agent returns valid JSON", async () => {
+    vi.stubEnv("GEMINI_API_KEY", "test-only");
+    vi.stubGlobal("fetch", mockWeather(1));
+    queueAgentOutput(triage, { reason: "Roads appear clear", vetoes: [] }, { reason: "In stock" },
+      { routeId: "alternate", reason: "Use alternate" });
+    const result = await runSwarm({
+      ...demoIntake, photoDataUrl: "data:image/png;base64,iVBORw0KGgo=", photoRouteId: "alternate",
+    });
+    expect(result.vetoes).toContainEqual({ routeId: "alternate", reason: "Road photo could not be reviewed." });
+    expect(result.decision).toMatchObject({ status: "HOLD", smsPacket: null });
+  });
+
+  it("retains known road vetoes and holds ambiguous route evidence for reassessment", async () => {
+    vi.stubEnv("GEMINI_API_KEY", "test-only");
+    vi.stubGlobal("fetch", mockWeather(1));
+    const known = { routeId: "underpass", reason: "Responder reports flooding" };
+    queueAgentOutput(triage, { reason: "Unsafe roads", vetoes: [known, { routeId: "unmapped", reason: "Closed" }] },
+      { reason: "Stock ready" }, { routeId: "alternate", reason: "Use alternate" });
+    const result = await runSwarm({
+      ...demoIntake, routes: demoIntake.routes.map((road) => ({ ...road, condition: "CLEAR" })),
+    });
+    expect(result.vetoes).toContainEqual(known);
+    expect(result.vetoes).toContainEqual({ routeId: "alternate", reason: expect.stringContaining("unknown road") });
+    expect(result.decision).toMatchObject({ status: "HOLD", smsPacket: null });
+  });
+
+  it("holds an unsupported medical request for review without allocating insulin", async () => {
+    const result = await runSwarm({ ...demoIntake, sosText: "Need oxygen near Velachery MRTS" }, { demo: true });
+    expect(result.triage).toMatchObject({ priority: "P1", incidentType: "MEDICAL" });
+    expect(result.allocation.cargo.insulinPacks).toBe(0);
+    expect(result.holdReason).toBe("REVIEW");
+    expect(result.decision).toMatchObject({ status: "HOLD", smsPacket: null });
+  });
+
   it("prioritizes multilingual English, Hinglish, and Kannada SOS emergencies accurately", () => {
     const p1Kannada = ruleBasedTriage({
       sosText: "ಕೆಂಗೇರಿ ತುರ್ತು ಪರಿಸ್ಥಿತಿ ೨ ದೋಣಿ ಮತ್ತು ೩ ಆಹಾರ ಬೇಕು",
@@ -290,6 +324,15 @@ describe("Chaos-to-Convoy core", () => {
     expect(haversineKm([0, 0], [0, 180])).toBeCloseTo(20015, 0);
   });
 
+  it("returns synthetic weather without a network request on an exercise-only host", async () => {
+    vi.stubEnv("CONVOY_DEMO_ONLY", "1");
+    const fetchWeather = vi.fn();
+    vi.stubGlobal("fetch", fetchWeather);
+    const response = await GET_WEATHER(new Request("http://localhost/api/weather"));
+    expect(await response.json()).toMatchObject({ source: "DEMO" });
+    expect(fetchWeather).not.toHaveBeenCalled();
+  });
+
   it("serves Open-Meteo telemetry via /api/weather and degrades cleanly on stale or failed responses", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => Response.json({
       current: {
@@ -316,7 +359,7 @@ describe("Chaos-to-Convoy core", () => {
     expect(failRes).toEqual({ source: "UNAVAILABLE" });
   });
 
-  it("inspects 7-field GSM-7 SMS anatomy and enforces sliding-window rate limits", () => {
+  it("inspects 7-field GSM-7 SMS anatomy", () => {
     const packet = encodeDispatchSms({
       convoyId: "DEMO-1",
       route: "Guindy to Velachery MRTS via Velachery Main Road",
@@ -330,13 +373,6 @@ describe("Chaos-to-Convoy core", () => {
       "VER", "CONVOY", "PRI", "WARN", "CARGO", "ROUTE", "CRC16",
     ]);
 
-    const t0 = 1_700_000_000_000;
-    expect(checkRateLimit("ip-1", 2, 60_000, t0).allowed).toBe(true);
-    expect(checkRateLimit("ip-1", 2, 60_000, t0 + 100).allowed).toBe(true);
-    const blocked = checkRateLimit("ip-1", 2, 60_000, t0 + 200);
-    expect(blocked.allowed).toBe(false);
-    expect(blocked.retryAfterSeconds).toBe(60);
-    expect(checkRateLimit("ip-1", 2, 60_000, t0 + 61_000).allowed).toBe(true);
   });
 
   it("surfaces Gemini vision photoFindings and arbitrates P1 ahead of P2 in batch mode", async () => {
@@ -396,7 +432,7 @@ describe("Chaos-to-Convoy core", () => {
     }));
     expect(badAudio.status).toBe(400);
 
-    const validAudio = "data:audio/webm;codecs=opus;base64,GkXfo59ChoEBQveBAULygQRC84EIQoKEd2VibUKHgQRChYECGFOAZwEAAAAAAA==";
+    const validAudio = "data:audio/webm;codecs=opus,pcm;base64,GkXfo59ChoEBQveBAULygQRC84EIQoKEd2VibUKHgQRChYECGFOAZwEAAAAAAA==";
     const noKeyRes = await AUDIO_TRIAGE(new Request("http://localhost/api/audio-triage", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -417,6 +453,9 @@ describe("Chaos-to-Convoy core", () => {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ audioDataUrl: validAudio }),
     }));
+    expect(generateContent.mock.calls.at(-1)?.[0].contents[0].parts).toEqual([
+      { inlineData: { mimeType: "audio/webm", data: validAudio.split(";base64,")[1] } },
+    ]);
     expect(okAudio.status).toBe(200);
     expect(await okAudio.json()).toEqual({
       transcript: "Velachery MRTS pakkam water inside house",

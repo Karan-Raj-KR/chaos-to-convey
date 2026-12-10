@@ -1,7 +1,7 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { GET as queue, POST as act } from "@/app/api/coordinator/route";
 import { POST as login } from "@/app/api/coordinator/session/route";
 import { POST as intake } from "@/app/api/incidents/route";
@@ -9,6 +9,7 @@ import { GET as track } from "@/app/api/tracking/[token]/route";
 import { exercise, initialStock } from "@/lib/chennai";
 import { ruleBasedTriage } from "@/lib/fallbacks/swarm";
 import { createIncidentStore, incidentStore } from "@/lib/incident-store";
+import { resetRateLimits } from "@/lib/rate-limit";
 import { decodeDispatchSms } from "@/lib/sms-codec";
 import { runSwarm } from "@/lib/swarm";
 
@@ -24,9 +25,13 @@ function getTracking(token: string) {
 }
 
 const directory = mkdtempSync(join(tmpdir(), "convoy-tests-"));
-process.env.CONVOY_DB_PATH = join(directory, "api.sqlite");
+beforeEach(() => vi.stubEnv("CONVOY_DB_PATH", ":memory:"));
 
-afterEach(() => vi.unstubAllEnvs());
+afterEach(() => {
+  incidentStore().close();
+  resetRateLimits();
+  vi.unstubAllEnvs();
+});
 
 describe("Chennai citizen-to-responder workflow", () => {
   it("recognizes Tamil numerals and common Tanglish quantities without Gemini", () => {
@@ -112,6 +117,24 @@ describe("Chennai citizen-to-responder workflow", () => {
     expect(incidentStore().get(id)).toMatchObject({ status: "RECEIVED", revision: 0, assessment: null });
   });
 
+  it("uses the coordinator’s corrected priority and supply quantity for the confirmed packet", async () => {
+    const { id, demoAccess } = incidentStore().create({ demo: true });
+    const action = (operation: unknown) => act(request("/api/coordinator", { id, operation }, {
+      "X-Convoy-Exercise": demoAccess!,
+    }));
+    const correction = { priority: "P2", requiredSupplies: { insulinPacks: 0, rescueBoats: 1, foodCrates: 0 } };
+    const review = await action({ action: "assess", roads: [], revision: 0, correction });
+    expect(review.status).toBe(200);
+    const { incident } = await review.json();
+    expect(incident.assessment.decision.auditTrail[0]).toMatchObject({ source: "OPERATOR" });
+    const assigned = await action({ action: "assign", revision: incident.revision });
+    const { incident: confirmed, warehouse } = await assigned.json();
+    expect(decodeDispatchSms(confirmed.assessment.decision.smsPacket)).toMatchObject({
+      priority: "P2", cargo: correction.requiredSupplies,
+    });
+    expect(warehouse.stock).toEqual({ insulinPacks: 1, rescueBoats: 1, foodCrates: 3 });
+  });
+
   it("never substitutes a different warehouse for a missing stock scope", () => {
     const store = createIncidentStore(":memory:");
     try {
@@ -140,26 +163,35 @@ describe("Chennai citizen-to-responder workflow", () => {
     expect(await response.json()).toMatchObject({ queue: [{ reference: receipt.reference, status: "RECEIVED" }] });
   });
 
-  it("serializes competing stock reservations from separate database connections", async () => {
+  it("keeps exercise capabilities scoped to their incident for both reads and writes", async () => {
+    const first = incidentStore().create({ demo: true });
+    const second = incidentStore().create({ demo: true });
+    const live = incidentStore().create(report);
+    const headers = { "X-Convoy-Exercise": first.demoAccess! };
+    for (const other of [second, live]) {
+      expect((await queue(request(`/api/coordinator?id=${other.id}`, undefined, headers))).status).toBe(404);
+      expect((await act(request("/api/coordinator", {
+        id: other.id, operation: { action: "hold", reason: "REVIEW", revision: 0 },
+      }, headers))).status).toBe(404);
+      expect(incidentStore().get(other.id)?.revision).toBe(0);
+    }
+  });
+
+  it("rejects a stale stock snapshot read by a second database connection", async () => {
     const path = join(directory, "competition.sqlite");
     const firstClient = createIncidentStore(path);
     const secondClient = createIncidentStore(path);
     try {
-      firstClient.create(report);
-      secondClient.create(report);
-      const [first, second] = firstClient.queue();
-      if (!first || !second) throw new Error("Expected two submitted requests.");
+      const first = firstClient.create(report);
+      const second = secondClient.create(report);
       const reports = exercise.roads;
       const a = firstClient.beginReview(first.id, { action: "assess", revision: 0, roads: reports });
       const b = secondClient.beginReview(second.id, { action: "assess", revision: 0, roads: reports });
       const plan = await runSwarm({ sosText: report.sosText, routes: reports }, { demo: true });
       const readyA = firstClient.finishReview(a.id, a.revision, plan);
       const readyB = secondClient.finishReview(b.id, b.revision, plan);
-      const results = await Promise.allSettled([
-        Promise.resolve().then(() => firstClient.act(a.id, { action: "assign", revision: readyA.revision })),
-        Promise.resolve().then(() => secondClient.act(b.id, { action: "assign", revision: readyB.revision })),
-      ]);
-      expect(results.map(({ status }) => status)).toEqual(["fulfilled", "rejected"]);
+      firstClient.act(a.id, { action: "assign", revision: readyA.revision });
+      expect(() => secondClient.act(b.id, { action: "assign", revision: readyB.revision })).toThrow(/stock/);
       expect(secondClient.warehouse().stock).toEqual({ insulinPacks: 0, rescueBoats: 1, foodCrates: 1 });
       expect(secondClient.get(a.id)?.assigned).toBe(true);
       expect(firstClient.get(b.id)).toMatchObject({ assigned: false, assessment: { decision: { smsPacket: null } } });
@@ -194,9 +226,7 @@ describe("Chennai citizen-to-responder workflow", () => {
   it("rejects stale reviews and cannot assign a stored plan for a vetoed road", async () => {
     const store = createIncidentStore(":memory:");
     try {
-      store.create(report);
-      const [incident] = store.queue();
-      if (!incident) throw new Error("Expected an incident.");
+      const incident = store.create(report);
       const review = store.beginReview(incident.id, { action: "assess", revision: 0, roads: exercise.roads });
       expect(() => store.beginReview(incident.id, { action: "assess", revision: 0, roads: [] })).toThrow(/changed/);
       const plan = await runSwarm({ sosText: report.sosText, routes: exercise.roads }, { demo: true });
@@ -211,6 +241,5 @@ describe("Chennai citizen-to-responder workflow", () => {
 });
 
 afterAll(() => {
-  incidentStore().close();
   rmSync(directory, { recursive: true, force: true });
 });

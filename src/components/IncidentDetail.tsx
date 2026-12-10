@@ -2,7 +2,7 @@
 
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Check, Copy, ShieldCheck, Truck } from "lucide-react";
 import { initialStock, supplyLabels } from "@/lib/chennai";
 import {
@@ -11,6 +11,7 @@ import {
   type Incident,
   type OperatorAction,
 } from "@/lib/incidents";
+import { supplyKinds } from "@/lib/schemas";
 import type { RouteReport, Supplies, WarehouseInventory } from "@/lib/types";
 import { CargoList } from "./CargoList";
 import { RoadReportEditor } from "./RoadReportEditor";
@@ -23,8 +24,6 @@ const ReliefMap = dynamic(() => import("./ReliefMap"), {
     </div>
   ),
 });
-
-const CONDITIONS: RouteReport["condition"][] = ["CLEAR", "FLOODED", "CLOSED", "UNKNOWN"];
 
 function badgeClass(state: string): string {
   switch (state) {
@@ -94,40 +93,35 @@ export function IncidentDetail({
   onAction: (operation: OperatorAction) => Promise<void>;
 }) {
   const [roads, setRoads] = useState<RouteReport[]>(incident.roads);
+  const triage = incident.assessment?.triage;
+  const mappedIncident = useMemo(() => ({ ...incident, roads }), [incident, roads]);
   const [overridePriority, setOverridePriority] = useState<"P1" | "P2" | "P3">(
-    incident.assessment?.triage.priority ?? "P1",
+    triage?.priority ?? "P3",
   );
   const [overrideLocality, setOverrideLocality] = useState(
-    incident.assessment?.triage.locality ?? incident.report.landmark ?? "",
+    triage?.locality ?? "",
   );
   const [overrideSupplies, setOverrideSupplies] = useState<Supplies>(
-    incident.assessment?.triage.requiredSupplies ?? {
-      insulinPacks: 1,
-      rescueBoats: 1,
-      foodCrates: 2,
-    },
+    triage?.requiredSupplies ?? { insulinPacks: 0, rescueBoats: 0, foodCrates: 0 },
   );
   const [holdReason, setHoldReason] = useState<HoldReason>("CLEARANCE");
-  const [copiedSms, setCopiedSms] = useState(false);
+  const [copyFeedback, setCopyFeedback] = useState("");
   const [photoDataUrl, setPhotoDataUrl] = useState<string | undefined>(undefined);
   const [photoName, setPhotoName] = useState<string | undefined>(undefined);
   const [photoRouteId, setPhotoRouteId] = useState<string | undefined>(undefined);
 
-  const toggleRoadCondition = (id: string) => {
-    setRoads((prev) =>
-      prev.map((r) => {
-        if (r.id !== id) return r;
-        const next = CONDITIONS[(CONDITIONS.indexOf(r.condition) + 1) % CONDITIONS.length]!;
-        return { ...r, condition: next };
-      }),
-    );
-  };
-
-  const addRoad = (road: RouteReport) => {
-    setRoads((prev) => [...prev.filter((r) => r.id !== road.id), road]);
+  const saveRoad = (road: RouteReport) => {
+    setRoads((prev) => prev.some(({ id }) => id === road.id)
+      ? prev.map((entry) => entry.id === road.id ? road : entry)
+      : [...prev, road]);
   };
 
   const roadEvidenceChanged = Boolean(photoDataUrl) || JSON.stringify(roads) !== JSON.stringify(incident.roads);
+  const reviewChanged = roadEvidenceChanged || Boolean(triage && (
+    overridePriority !== triage.priority ||
+    (overrideLocality.trim() || null) !== triage.locality ||
+    supplyKinds.some((kind) => overrideSupplies[kind] !== triage.requiredSupplies[kind])
+  ));
   const smsPacket =
     incident.assigned && incident.assessment?.decision.status === "DISPATCH"
       ? incident.assessment.decision.smsPacket
@@ -137,10 +131,9 @@ export function IncidentDetail({
     if (!smsPacket) return;
     try {
       await navigator.clipboard.writeText(smsPacket);
-      setCopiedSms(true);
-      window.setTimeout(() => setCopiedSms(false), 1800);
+      setCopyFeedback("SMS copied.");
     } catch {
-      setCopiedSms(false);
+      setCopyFeedback("Select the packet below and copy it manually.");
     }
   };
 
@@ -187,14 +180,14 @@ export function IncidentDetail({
         </div>
       </div>
 
-      <ReliefMap incident={{ ...incident, roads }} />
+      <ReliefMap incident={mappedIncident} />
 
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
         <div className="rounded-2xl border border-[#dce3ef] bg-white p-5 shadow-xs">
           <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500">
             Citizen SOS Report
           </h3>
-          <p className="mt-2.5 rounded-2xl border border-slate-200/80 bg-slate-50/80 p-3.5 text-sm leading-relaxed text-slate-900">
+          <p lang={incident.report.languageHint === "ta" || incident.report.languageHint === "kn" ? incident.report.languageHint : undefined} className="mt-2.5 rounded-2xl border border-slate-200/80 bg-slate-50/80 p-3.5 text-sm leading-relaxed text-slate-900">
             {incident.report.sosText}
           </p>
 
@@ -202,11 +195,12 @@ export function IncidentDetail({
             <h4 className="text-xs font-semibold uppercase tracking-wide text-slate-500">
               Triage Review / Correction
             </h4>
-            <div className="mt-2.5 grid grid-cols-2 gap-2.5 font-mono text-xs">
+            {triage ? <fieldset disabled={busy || incident.assigned} aria-label="Reviewed triage" className="mt-2.5 grid grid-cols-2 gap-2.5 font-mono text-xs">
               <label className="flex flex-col gap-1">
                 <span className="text-[11px] font-semibold text-slate-600">Locality</span>
                 <input
                   type="text"
+                  maxLength={120}
                   value={overrideLocality}
                   onChange={(e) => setOverrideLocality(e.target.value)}
                   className="rounded-xl border border-slate-200 bg-slate-50/80 px-2.5 py-1.5 text-slate-900 focus:border-slate-400 focus:bg-white focus:outline-none"
@@ -226,7 +220,7 @@ export function IncidentDetail({
                   <option value="P3">P3 (Routine)</option>
                 </select>
               </label>
-              {(Object.keys(supplyLabels) as Array<keyof Supplies>).map((key) => (
+              {supplyKinds.map((key) => (
                 <label key={key} className="flex flex-col gap-1">
                   <span className="text-[11px] font-semibold text-slate-600">
                     {supplyLabels[key]}
@@ -234,19 +228,19 @@ export function IncidentDetail({
                   <input
                     type="number"
                     min={0}
-                    max={99}
+                    max={999}
                     value={overrideSupplies[key]}
                     onChange={(e) =>
                       setOverrideSupplies((prev) => ({
                         ...prev,
-                        [key]: Math.max(0, Number(e.target.value) || 0),
+                        [key]: Math.min(999, Math.max(0, Math.trunc(Number(e.target.value) || 0))),
                       }))
                     }
                     className="rounded-xl border border-slate-200 bg-slate-50/80 px-2.5 py-1.5 tabular-nums text-slate-900 focus:border-slate-400 focus:bg-white focus:outline-none"
                   />
                 </label>
               ))}
-            </div>
+            </fieldset> : <p className="mt-2 text-sm text-slate-700">Run the first assessment to review the location, priority and requested supplies.</p>}
           </div>
         </div>
 
@@ -258,8 +252,7 @@ export function IncidentDetail({
             photoDataUrl={photoDataUrl}
             photoName={photoName}
             photoRouteId={photoRouteId}
-            onToggleCondition={toggleRoadCondition}
-            onAddRoad={addRoad}
+            onSaveRoad={saveRoad}
             onPhotoChange={(url, name) => {
               setPhotoDataUrl(url);
               setPhotoName(name);
@@ -364,14 +357,14 @@ export function IncidentDetail({
                   type="button"
                   disabled={
                     busy ||
-                    roadEvidenceChanged ||
+                    reviewChanged ||
                     incident.status !== "REVIEW" ||
                     incident.assessment.decision.status !== "DISPATCH"
                   }
                   onClick={() =>
                     void onAction({ action: "assign", revision: incident.revision })
                   }
-                  className="rounded-full bg-emerald-600 px-5 py-2.5 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-emerald-700 disabled:opacity-40"
+                  className="rounded-full bg-emerald-700 px-5 py-2.5 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-emerald-700 disabled:opacity-40"
                 >
                   Confirm Dispatch &amp; Reserve Stock
                 </button>
@@ -410,7 +403,7 @@ export function IncidentDetail({
                     type="button"
                     disabled={busy}
                     onClick={() => void onAction({ action: "depart" })}
-                    className="inline-flex items-center gap-1.5 rounded-full bg-emerald-600 px-4 py-2.5 text-xs font-semibold text-white shadow-sm hover:bg-emerald-700"
+                    className="inline-flex items-center gap-1.5 rounded-full bg-emerald-700 px-4 py-2.5 text-xs font-semibold text-white shadow-sm hover:bg-emerald-700"
                   >
                     <Truck className="h-4 w-4" aria-hidden="true" />
                     Confirm Departure (On the Way)
@@ -421,7 +414,7 @@ export function IncidentDetail({
                     type="button"
                     disabled={busy}
                     onClick={() => void onAction({ action: "deliver" })}
-                    className="inline-flex items-center gap-1.5 rounded-full bg-emerald-600 px-4 py-2.5 text-xs font-semibold text-white shadow-sm hover:bg-emerald-700"
+                    className="inline-flex items-center gap-1.5 rounded-full bg-emerald-700 px-4 py-2.5 text-xs font-semibold text-white shadow-sm hover:bg-emerald-700"
                   >
                     <Check className="h-4 w-4" aria-hidden="true" />
                     Record Delivery
@@ -441,8 +434,8 @@ export function IncidentDetail({
               {incident.assigned ? "Confirmed route: " : "Proposed route: "}
               {incident.assessment.decision.manifest.route}
               {!incident.assigned &&
-                (roadEvidenceChanged
-                  ? " Assess the updated road evidence before confirming."
+                (reviewChanged
+                  ? " Reassess the edited triage or road evidence before confirming."
                   : " Confirm the dispatch to release the driver SMS.")}
             </p>
           )}
@@ -458,12 +451,8 @@ export function IncidentDetail({
                     onClick={copySms}
                     className="inline-flex items-center gap-1 rounded-full border border-slate-700 bg-slate-800 px-3 py-1 font-mono text-[11px] text-slate-200 hover:bg-slate-700"
                   >
-                    {copiedSms ? (
-                      <Check className="h-3 w-3 text-emerald-400" aria-hidden="true" />
-                    ) : (
-                      <Copy className="h-3 w-3" aria-hidden="true" />
-                    )}
-                    {copiedSms ? "Copied" : "Copy SMS"}
+                    <Copy className="h-3 w-3" aria-hidden="true" />
+                    Copy SMS
                   </button>
                   <Link
                     href="/driver"
@@ -473,7 +462,8 @@ export function IncidentDetail({
                   </Link>
                 </div>
               </div>
-              <p className="mt-2.5 break-all font-mono text-xs text-emerald-300">
+              <p role="status" className="text-xs text-white">{copyFeedback}</p>
+              <p className="mt-2.5 select-all break-all font-mono text-xs text-emerald-300">
                 {smsPacket}
               </p>
             </div>

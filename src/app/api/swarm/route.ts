@@ -2,7 +2,7 @@ import { isCoordinator } from "@/lib/coordinator-auth";
 import { demoIntake } from "@/lib/fallbacks/swarm";
 import { BadRequest, privateJson, readJson } from "@/lib/http";
 import { incidentStore } from "@/lib/incident-store";
-import { checkRateLimit, extractClientKey } from "@/lib/rate-limit";
+import { rateLimit } from "@/lib/rate-limit";
 import { sosIntakeSchema } from "@/lib/schemas";
 import { chennaiWarehouse, runSwarm } from "@/lib/swarm";
 
@@ -14,14 +14,8 @@ export async function POST(request: Request): Promise<Response> {
   if (!demo && !isCoordinator(request)) {
     return privateJson({ error: "Sign in to the coordinator console." }, 401);
   }
-  if (process.env.NODE_ENV !== "test") {
-    const rate = checkRateLimit(`swarm:${extractClientKey(request)}`, 30, 60_000);
-    if (!rate.allowed) {
-      return privateJson({ error: "Rate limit exceeded. Retry shortly." }, 429, {
-        "Retry-After": String(rate.retryAfterSeconds),
-      });
-    }
-  }
+  const limited = rateLimit(request, "swarm");
+  if (limited) return limited;
 
   try {
     const payload = await readJson(request, 3 * 1024 * 1024);

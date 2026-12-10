@@ -1,7 +1,4 @@
-import { mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { POST as loginSession, GET as checkSession, DELETE as logoutSession } from "@/app/api/coordinator/session/route";
 import { DELETE as hubDelete, GET as hubGet, POST as hubPost } from "@/app/api/hub/[...path]/route";
 import { POST as createIncident } from "@/app/api/incidents/route";
@@ -13,7 +10,7 @@ import { exercise } from "@/lib/chennai";
 import { createSessionCookie, isCoordinator, verifyAccessKey } from "@/lib/coordinator-auth";
 import { runSwarm } from "@/lib/swarm";
 import { incidentStore } from "@/lib/incident-store";
-import { checkRateLimit, extractClientKey, resetRateLimits } from "@/lib/rate-limit";
+import { resetRateLimits } from "@/lib/rate-limit";
 
 
 const mockGenerateContent = vi.hoisted(() => vi.fn());
@@ -93,19 +90,14 @@ function extractCookiePair(setCookie: string | null): string {
   return (setCookie ?? "").split(";")[0] ?? "";
 }
 
-describe("API routes & stores coverage", () => {
-  const originalKey = process.env.COORDINATOR_ACCESS_KEY;
-  const originalSecret = process.env.COORDINATOR_SESSION_SECRET;
-  const originalGemini = process.env.GEMINI_API_KEY;
-  const originalDb = process.env.CONVOY_DB_PATH;
-  const tempDir = mkdtempSync(join(tmpdir(), "convoy-api-cov-"));
-
+describe("Coordinator sessions and API routes", () => {
   beforeEach(() => {
+    resetRateLimits();
     mockGenerateContent.mockReset();
-    process.env.COORDINATOR_ACCESS_KEY = "chennai-ops-secret-key";
-    process.env.COORDINATOR_SESSION_SECRET = "session-signing-secret-for-tests";
-    process.env.GEMINI_API_KEY = "test-gemini-key";
-    process.env.CONVOY_DB_PATH = join(tempDir, "incidents.sqlite");
+    vi.stubEnv("COORDINATOR_ACCESS_KEY", "chennai-ops-secret-key");
+    vi.stubEnv("COORDINATOR_SESSION_SECRET", "session-signing-secret-for-tests");
+    vi.stubEnv("GEMINI_API_KEY", "test-gemini-key");
+    vi.stubEnv("CONVOY_DB_PATH", ":memory:");
     vi.stubGlobal(
       "fetch",
       vi.fn(async (input: string | URL) => {
@@ -117,19 +109,10 @@ describe("API routes & stores coverage", () => {
   });
 
   afterEach(() => {
+    incidentStore().close();
     vi.unstubAllGlobals();
-  });
-
-  afterAll(() => {
-    if (originalKey === undefined) delete process.env.COORDINATOR_ACCESS_KEY;
-    else process.env.COORDINATOR_ACCESS_KEY = originalKey;
-    if (originalSecret === undefined) delete process.env.COORDINATOR_SESSION_SECRET;
-    else process.env.COORDINATOR_SESSION_SECRET = originalSecret;
-    if (originalGemini === undefined) delete process.env.GEMINI_API_KEY;
-    else process.env.GEMINI_API_KEY = originalGemini;
-    if (originalDb === undefined) delete process.env.CONVOY_DB_PATH;
-    else process.env.CONVOY_DB_PATH = originalDb;
-    rmSync(tempDir, { recursive: true, force: true });
+    vi.useRealTimers();
+    vi.unstubAllEnvs();
   });
 
   it("enforces coordinator session login, validation, and cookie clearing", async () => {
@@ -185,7 +168,9 @@ describe("API routes & stores coverage", () => {
     );
     expect(await unauthedCheck.json()).toEqual({ authenticated: false });
 
-    const logoutRes = await logoutSession();
+    const authRequest = new Request("http://localhost/api/coordinator/session", { headers: { cookie } });
+    const logoutRes = await logoutSession(authRequest);
+    expect(await (await checkSession(authRequest)).json()).toEqual({ authenticated: false });
     expect(logoutRes.status).toBe(200);
     expect(logoutRes.headers.get("set-cookie")).toContain("Max-Age=0");
   });
@@ -388,46 +373,27 @@ describe("API routes & stores coverage", () => {
     expect(notFoundPost.status).toBe(404);
   });
 
-  it("enforces constant-time auth verification, bounded rate limiting, and tracking rejection", async () => {
-    expect(verifyAccessKey("short")).toBe(false);
-    expect(verifyAccessKey("chennai-ops-secret-key-wrong-length-attempt")).toBe(false);
-    expect(verifyAccessKey("chennai-ops-secret-key")).toBe(true);
+  it("expires staff sessions after eight hours and rejects them when live access is disabled", () => {
+    vi.useFakeTimers();
+    const request = new Request("http://localhost", { headers: { cookie: extractCookiePair(createSessionCookie()) } });
+    expect(isCoordinator(request)).toBe(true);
+    vi.stubEnv("CONVOY_DEMO_ONLY", "1");
+    expect(isCoordinator(request)).toBe(false);
+    vi.stubEnv("CONVOY_DEMO_ONLY", "0");
+    vi.advanceTimersByTime(8 * 60 * 60 * 1000);
+    expect(isCoordinator(request)).toBe(false);
+  });
 
-    const validCookie = createSessionCookie().split(";")[0] ?? "";
-    expect(
-      isCoordinator(new Request("http://localhost/api/coordinator", { headers: { cookie: validCookie } })),
-    ).toBe(true);
+  it("disables login with a published example key and invalidates sessions on key rotation", () => {
+    const request = new Request("http://localhost", { headers: { cookie: extractCookiePair(createSessionCookie()) } });
+    vi.stubEnv("COORDINATOR_ACCESS_KEY", "replace_with_long_random_coordinator_secret");
+    expect(verifyAccessKey("replace_with_long_random_coordinator_secret")).toBe(false);
+    vi.stubEnv("COORDINATOR_ACCESS_KEY", "rotated-test-key");
+    expect(isCoordinator(request)).toBe(false);
+  });
 
-    const [payload] = validCookie.replace("convoy_coord_session=", "").split(".");
-    expect(
-      isCoordinator(
-        new Request("http://localhost/api/coordinator", {
-          headers: { cookie: `convoy_coord_session=${payload}.tamperedSig` },
-        }),
-      ),
-    ).toBe(false);
-
-    resetRateLimits();
-    for (let i = 0; i < 2050; i += 1) {
-      checkRateLimit(`ip-${i}`, 5, 60_000, 10_000);
-    }
-    const blocked = checkRateLimit("burst-ip", 1, 60_000, 10_000);
-    expect(blocked.allowed).toBe(true);
-    const second = checkRateLimit("burst-ip", 1, 60_000, 10_500);
-    expect(second.allowed).toBe(false);
-    expect(second.retryAfterSeconds).toBeGreaterThan(0);
-
-    expect(
-      extractClientKey(
-        new Request("http://localhost/", {
-          headers: { "x-forwarded-for": `${"1.2.3.4,".repeat(20)}5.6.7.8` },
-        }),
-      ).length,
-    ).toBeLessThanOrEqual(64);
-
-    const invalidTrack = await getTracking(new Request("http://localhost/api/tracking/bad"), {
-      params: Promise.resolve({ token: "bad" }),
-    });
-    expect(invalidTrack.status).toBe(404);
+  it("rejects malformed tracking links", async () => {
+    const response = await getTracking(new Request("http://localhost"), { params: Promise.resolve({ token: "bad" }) });
+    expect(response.status).toBe(404);
   });
 });

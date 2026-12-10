@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Mic, MicOff, Radio } from "lucide-react";
+import { audioDataUrl, startVoiceNote } from "./voice-note";
 import { requestData } from "./client-request";
 
 interface SpeechRecognitionAlternativeLike {
@@ -58,11 +59,10 @@ export function VoiceIntakeControls({
   onLandmarkHint: (landmark: string) => void;
 }) {
   const [isListening, setIsListening] = useState(false);
-  const [isRecordingAudio, setIsRecordingAudio] = useState(false);
-  const [isTranscribingAudio, setIsTranscribingAudio] = useState(false);
+  const [notePhase, setNotePhase] = useState<"idle" | "opening" | "recording" | "transcribing">("idle");
   const [micNote, setMicNote] = useState<string | null>(null);
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
-  const recorderRef = useRef<MediaRecorder | null>(null);
+  const activeNote = useRef<{ lifetime: AbortController; finish?: () => void } | null>(null);
   const sosRef = useRef(sosText);
 
   const speechSupported = useSyncExternalStore(
@@ -86,9 +86,7 @@ export function VoiceIntakeControls({
   useEffect(() => {
     return () => {
       recognitionRef.current?.stop();
-      if (recorderRef.current && recorderRef.current.state !== "inactive") {
-        recorderRef.current.stop();
-      }
+      activeNote.current?.lifetime.abort();
     };
   }, []);
 
@@ -133,58 +131,61 @@ export function VoiceIntakeControls({
   };
 
   const toggleGeminiAudioNote = async () => {
-    if (isRecordingAudio) {
-      recorderRef.current?.stop();
-      setIsRecordingAudio(false);
+    if (activeNote.current) {
+      activeNote.current.finish?.();
       return;
     }
+    const lifetime = new AbortController();
+    const { signal } = lifetime;
+    activeNote.current = { lifetime };
+    setNotePhase("opening");
+
+    const transcribe = async (note: Blob | null) => {
+      try {
+        if (!note) {
+          setMicNote("Recording ended. The audio note was discarded.");
+          return;
+        }
+        setNotePhase("transcribing");
+        setMicNote("Transcribing your audio note…");
+        const audio = await audioDataUrl(note);
+        if (signal.aborted) return;
+        const res = await requestData<{
+          transcript: string;
+          detectedLanguage: "ta" | "en" | "tanglish";
+          landmarkHint: string | null;
+        }>("/api/audio-triage", { method: "POST", body: { audioDataUrl: audio } });
+        if (signal.aborted) return;
+        if (!res.ok) {
+          setMicNote(res.error);
+          return;
+        }
+        onTranscript([sosRef.current.trim(), res.data.transcript].filter(Boolean).join(" "));
+        onDetectedLanguage(res.data.detectedLanguage);
+        if (res.data.landmarkHint) onLandmarkHint(res.data.landmarkHint);
+        setMicNote("Audio note added to your request.");
+      } catch {
+        if (!signal.aborted) setMicNote("Could not read this recording. Please type or record again.");
+      } finally {
+        activeNote.current = null;
+        if (!signal.aborted) setNotePhase("idle");
+      }
+    };
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      const chunks: Blob[] = [];
-      const recorder = new MediaRecorder(stream);
-      recorder.ondataavailable = (ev) => {
-        if (ev.data.size > 0) chunks.push(ev.data);
-      };
-      recorder.onstop = async () => {
-        stream.getTracks().forEach((t) => t.stop());
-        const blob = new Blob(chunks, { type: recorder.mimeType || "audio/webm" });
-        const reader = new FileReader();
-        reader.onload = async () => {
-          if (typeof reader.result !== "string") return;
-          setIsTranscribingAudio(true);
-          setMicNote("Gemini transcribing audio...");
-          const res = await requestData<{
-            transcript: string;
-            detectedLanguage: "ta" | "en" | "tanglish";
-            landmarkHint: string | null;
-          }>("/api/audio-triage", {
-            method: "POST",
-            body: { audioDataUrl: reader.result },
-            timeoutMs: 15000,
-          });
-          setIsTranscribingAudio(false);
-          if (!res.ok) {
-            setMicNote(res.error);
-            return;
-          }
-          onTranscript([sosRef.current.trim(), res.data.transcript].filter(Boolean).join(" "));
-          onDetectedLanguage(res.data.detectedLanguage);
-          if (res.data.landmarkHint) {
-            onLandmarkHint(res.data.landmarkHint);
-          }
-          setMicNote(`Gemini transcribed (${res.data.detectedLanguage.toUpperCase()})`);
-        };
-        reader.readAsDataURL(blob);
-      };
-      recorderRef.current = recorder;
-      recorder.start();
-      setIsRecordingAudio(true);
-      setMicNote("Recording voice note for Gemini...");
+      const finish = await startVoiceNote(signal, (note) => void transcribe(note));
+      if (signal.aborted) return;
+      activeNote.current = { lifetime, finish };
+      setNotePhase("recording");
+      setMicNote("Recording voice note for Gemini…");
     } catch {
-      setIsRecordingAudio(false);
+      activeNote.current = null;
+      if (signal.aborted) return;
+      setNotePhase("idle");
       setMicNote("Microphone access unavailable");
     }
   };
+
+  const isRecordingAudio = notePhase === "recording";
 
   return (
     <div className="flex flex-wrap items-center gap-2">
@@ -193,7 +194,6 @@ export function VoiceIntakeControls({
         onClick={toggleMic}
         aria-pressed={isListening}
         disabled={!speechSupported && !isListening}
-        aria-label={isListening ? "Stop voice dictation" : "Dictate SOS via microphone"}
         className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-slate-900 disabled:opacity-45 ${
           isListening
             ? "border-rose-300 bg-rose-50 text-rose-700"
@@ -212,12 +212,7 @@ export function VoiceIntakeControls({
         type="button"
         onClick={() => void toggleGeminiAudioNote()}
         aria-pressed={isRecordingAudio}
-        disabled={(!mediaRecorderSupported && !isRecordingAudio) || isTranscribingAudio}
-        aria-label={
-          isRecordingAudio
-            ? "Stop audio note and transcribe with Gemini"
-            : "Record audio note for Gemini multimodal transcription"
-        }
+        disabled={(!mediaRecorderSupported && !isRecordingAudio) || notePhase === "transcribing" || notePhase === "opening"}
         className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-slate-900 disabled:opacity-45 ${
           isRecordingAudio
             ? "border-rose-300 bg-rose-50 text-rose-700"
@@ -225,18 +220,14 @@ export function VoiceIntakeControls({
         }`}
       >
         <Radio className="h-3.5 w-3.5" aria-hidden="true" />
-        {isRecordingAudio
+        {notePhase === "opening" ? "Opening microphone…" : isRecordingAudio
           ? "Stop & Transcribe"
-          : isTranscribingAudio
+          : notePhase === "transcribing"
             ? "Gemini Transcribing..."
             : "Gemini Audio"}
       </button>
 
-      {micNote ? (
-        <span aria-live="polite" className="text-xs font-medium text-slate-600">
-          {micNote}
-        </span>
-      ) : null}
+      <span role="status" className="text-xs font-medium text-slate-600">{micNote}</span>
     </div>
   );
 }

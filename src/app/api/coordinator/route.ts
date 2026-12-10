@@ -23,9 +23,10 @@ function authorize(request: Request): Incident | null {
 }
 
 function findAccessibleIncident(id: string, exercise: Incident | null): Incident {
-  const incident = exercise?.id === id ? exercise
-    : exercise ? null : incidentStore().get(id);
-  if (!incident || (!exercise && incident.demo)) throw new BadRequest("Request not found.", 404);
+  const incident = exercise ?? incidentStore().get(id);
+  if (!incident || incident.id !== id || (!exercise && incident.demo)) {
+    throw new BadRequest("Request not found.", 404);
+  }
   return incident;
 }
 

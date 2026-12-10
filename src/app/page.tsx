@@ -1,6 +1,9 @@
+import type { Metadata } from "next";
 import { isDemoOnly } from "@/lib/deployment";
 import { CitizenIntake } from "@/components/CitizenIntake";
 import { ConvoyShell } from "@/components/ConvoyShell";
+
+export const metadata: Metadata = { title: "Request flood relief in Chennai" };
 
 export default async function HomePage({
   searchParams,

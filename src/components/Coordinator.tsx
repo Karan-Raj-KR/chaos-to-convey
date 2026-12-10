@@ -1,33 +1,35 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { CloudRain, KeyRound, LogOut, Play, RefreshCw, ShieldCheck, Wind } from "lucide-react";
-import type { Incident, IncidentStatus, OperatorAction } from "@/lib/incidents";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { CloudRain, LogOut, RefreshCw, Wind } from "lucide-react";
+import type { Incident, IncidentQueueSummary, OperatorAction } from "@/lib/incidents";
 import type { WarehouseInventory, WeatherSnapshot } from "@/lib/types";
+import { CoordinatorSignIn } from "./CoordinatorSignIn";
 import { IncidentDetail } from "./IncidentDetail";
 import { requestData } from "./client-request";
 
-interface QueueRow {
-  id: string;
-  status: IncidentStatus;
-  created: string;
-  reference: string;
-  location: string;
-  priority: string | null;
-}
-
-export function Coordinator({ exercise }: { exercise?: string }) {
-  const router = useRouter();
-  const [queue, setQueue] = useState<QueueRow[]>([]);
+export function Coordinator({ exercise, demoOnly }: { exercise?: string; demoOnly: boolean }) {
+  const [queue, setQueue] = useState<IncidentQueueSummary[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [detail, setDetail] = useState<Incident | null>(null);
   const [warehouse, setWarehouse] = useState<WarehouseInventory | null>(null);
   const [weather, setWeather] = useState<WeatherSnapshot>({ source: "UNAVAILABLE" });
   const [needsAuth, setNeedsAuth] = useState(false);
-  const [accessKey, setAccessKey] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+
+  const queueVersion = useRef(0);
+  const detailVersion = useRef(0);
+
+  const requireLogin = useCallback(() => {
+    queueVersion.current++;
+    detailVersion.current++;
+    setNeedsAuth(true);
+    setSelectedId(null);
+    setQueue([]);
+    setDetail(null);
+    setWarehouse(null);
+  }, []);
 
   const authHeaders = useMemo(
     () => (exercise ? { "X-Convoy-Exercise": exercise } : undefined),
@@ -35,20 +37,22 @@ export function Coordinator({ exercise }: { exercise?: string }) {
   );
 
   const loadWeather = useCallback(async () => {
-    if (exercise) return;
+    if (exercise || demoOnly) return;
     const res = await requestData<WeatherSnapshot>("/api/weather?city=chennai");
     if (res.ok) setWeather(res.data);
-  }, [exercise]);
+  }, [demoOnly, exercise]);
 
   const loadQueue = useCallback(async () => {
+    const version = ++queueVersion.current;
     const res = await requestData<{
-      queue: QueueRow[];
+      queue: IncidentQueueSummary[];
       warehouse: WarehouseInventory;
     }>("/api/coordinator", { headers: authHeaders });
 
+    if (version !== queueVersion.current) return;
     if (!res.ok) {
       if (res.status === 401 && !exercise) {
-        setNeedsAuth(true);
+        requireLogin();
         return;
       }
       setError(res.error);
@@ -59,27 +63,30 @@ export function Coordinator({ exercise }: { exercise?: string }) {
     setError(null);
     setQueue(res.data.queue);
     setWarehouse(res.data.warehouse);
-    if (res.data.queue[0]) {
-      setSelectedId((prev) => prev ?? res.data.queue[0]!.id);
-    }
-  }, [authHeaders, exercise]);
+    const rows = res.data.queue;
+    setSelectedId((prev) => rows.some((row) => row.id === prev) ? prev : rows[0]?.id ?? null);
+  }, [authHeaders, exercise, requireLogin]);
 
   const loadDetail = useCallback(
     async (id: string) => {
+      const version = ++detailVersion.current;
       const res = await requestData<{
         incident: Incident;
         warehouse: WarehouseInventory;
       }>(`/api/coordinator?id=${encodeURIComponent(id)}`, {
         headers: authHeaders,
       });
+      if (version !== detailVersion.current) return;
       if (res.ok) {
         setDetail(res.data.incident);
         setWarehouse(res.data.warehouse);
+      } else if (res.status === 401 && !exercise) {
+        requireLogin();
       } else {
         setError(res.error);
       }
     },
-    [authHeaders],
+    [authHeaders, exercise, requireLogin],
   );
 
   useEffect(() => {
@@ -98,33 +105,21 @@ export function Coordinator({ exercise }: { exercise?: string }) {
     return () => window.clearTimeout(t);
   }, [selectedId, loadDetail]);
 
-  const handleLogin = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleLogout = async () => {
     setBusy(true);
-    setError(null);
-    const res = await requestData<{ authenticated: boolean }>("/api/coordinator/session", {
-      method: "POST",
-      body: { key: accessKey },
-    });
+    const res = await requestData("/api/coordinator/session", { method: "DELETE" });
     setBusy(false);
     if (!res.ok) {
-      setError(res.error);
+      setError("Sign-out failed. Check your connection and try again.");
       return;
     }
-    setAccessKey("");
-    setNeedsAuth(false);
-    await loadQueue();
-  };
-
-  const handleLogout = async () => {
-    await requestData("/api/coordinator/session", { method: "DELETE" });
-    setNeedsAuth(true);
-    setQueue([]);
-    setDetail(null);
+    requireLogin();
+    setError(null);
   };
 
   const handleAction = async (operation: OperatorAction) => {
-    if (!detail) return;
+    if (!detail || detail.id !== selectedId) return;
+    detailVersion.current++;
     setBusy(true);
     setError(null);
     const res = await requestData<{
@@ -147,120 +142,11 @@ export function Coordinator({ exercise }: { exercise?: string }) {
     await loadQueue();
   };
 
-  const handleLaunchDemoConsole = async () => {
-    setBusy(true);
-    setError(null);
-    const res = await requestData<{ demoAccess: string | null }>("/api/incidents", {
-      method: "POST",
-      body: { demo: true },
-    });
-    setBusy(false);
-    if (!res.ok || !res.data.demoAccess) {
-      setError(res.ok ? "Demo exercise capability missing." : res.error);
-      return;
-    }
-    router.push(`/coordinator?exercise=${encodeURIComponent(res.data.demoAccess)}`);
-  };
-
   if (needsAuth) {
-    return (
-      <div className="mx-auto grid max-w-4xl grid-cols-1 gap-5 md:grid-cols-2">
-        <section
-          aria-labelledby="coord-demo-heading"
-          className="flex flex-col justify-between gap-5 rounded-2xl border border-[#dce3ef] bg-white p-6 shadow-xs"
-        >
-          <div>
-            <div className="flex items-center gap-3">
-              <span
-                className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#473daf] text-white"
-                aria-hidden="true"
-              >
-                <ShieldCheck className="h-5 w-5" />
-              </span>
-              <div>
-                <h1 id="coord-demo-heading" className="text-lg font-bold tracking-tight text-slate-900">
-                  Stage Demo Swarm Console
-                </h1>
-                <p className="font-mono text-[11px] font-medium text-[#473daf]">
-                  No access key required
-                </p>
-              </div>
-            </div>
-            <p className="mt-3 text-xs leading-relaxed text-slate-600">
-              Launch an isolated Chennai Velachery flood exercise. Inspect live
-              triage, road veto enforcement, partial stock reservation, the Chennai map, and
-              the 160-char offline driver SMS packet.
-            </p>
-            <div className="mt-4 grid grid-cols-3 gap-2 font-mono text-[11px]">
-              <div className="rounded-xl border border-[#dce3ef] bg-[#f8faff] p-2.5 text-center">
-                <span className="block text-[10px] text-slate-500">Intake</span>
-                <strong className="text-slate-900">Tamil SOS</strong>
-              </div>
-              <div className="rounded-xl border border-[#dce3ef] bg-[#f8faff] p-2.5 text-center">
-                <span className="block text-[10px] text-slate-500">Swarm</span>
-                <strong className="text-[#473daf]">4 Agents</strong>
-              </div>
-              <div className="rounded-xl border border-[#dce3ef] bg-[#f8faff] p-2.5 text-center">
-                <span className="block text-[10px] text-slate-500">Offline</span>
-                <strong className="text-emerald-700">CRC SMS</strong>
-              </div>
-            </div>
-          </div>
-
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => void handleLaunchDemoConsole()}
-            className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#473daf] px-5 py-3 text-xs font-semibold text-white transition-colors hover:bg-[#382f92] disabled:opacity-50"
-          >
-            <Play className="h-4 w-4 fill-white" aria-hidden="true" />
-            {busy ? "Creating Isolated Exercise..." : "Launch Stage Demo Console"}
-          </button>
-        </section>
-
-        <section
-          aria-labelledby="coord-login-heading"
-          className="flex flex-col justify-between rounded-2xl border border-[#dce3ef] bg-white p-6 shadow-xs"
-        >
-          <div>
-            <div className="flex items-center gap-2.5">
-              <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-[#24254a] text-white">
-                <KeyRound className="h-4 w-4" aria-hidden="true" />
-              </span>
-              <h2 id="coord-login-heading" className="text-base font-bold tracking-tight text-slate-900">
-                Live Coordinator Sign-In
-              </h2>
-            </div>
-            <p className="mt-3 text-xs leading-relaxed text-slate-600">
-              Authorized responders enter the server-configured `COORDINATOR_ACCESS_KEY`
-              to review live public citizen reports and commit Guindy hub inventory.
-            </p>
-          </div>
-          <form onSubmit={handleLogin} className="mt-4 flex flex-col gap-3">
-            <input
-              type="password"
-              aria-label="Coordinator access key"
-              value={accessKey}
-              onChange={(e) => setAccessKey(e.target.value)}
-              placeholder="Coordinator access key"
-              className="rounded-xl border border-[#dce3ef] bg-[#f8faff] px-3.5 py-2.5 font-mono text-xs text-slate-900 placeholder:text-slate-600 focus:border-[#473daf] focus:bg-white focus:outline-none"
-            />
-            {error ? (
-              <p role="alert" className="text-xs font-medium text-rose-700">
-                {error}
-              </p>
-            ) : null}
-            <button
-              type="submit"
-              disabled={busy || !accessKey.trim()}
-              className="rounded-xl bg-[#24254a] px-4 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-slate-800 disabled:opacity-50"
-            >
-              {busy ? "Verifying..." : "Unlock Live Console"}
-            </button>
-          </form>
-        </section>
-      </div>
-    );
+    return <CoordinatorSignIn demoOnly={demoOnly} onAuthenticated={() => {
+      setNeedsAuth(false);
+      void loadQueue();
+    }} />;
   }
 
   return (
@@ -302,6 +188,7 @@ export function Coordinator({ exercise }: { exercise?: string }) {
         <div className="flex items-center gap-2">
           <button
             type="button"
+            disabled={busy}
             onClick={() => {
               void loadWeather();
               void loadQueue();
@@ -315,6 +202,7 @@ export function Coordinator({ exercise }: { exercise?: string }) {
           {!exercise ? (
             <button
               type="button"
+              disabled={busy}
               onClick={() => void handleLogout()}
               className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-semibold text-slate-700 hover:border-rose-200 hover:bg-rose-50 hover:text-rose-700"
             >
@@ -360,6 +248,7 @@ export function Coordinator({ exercise }: { exercise?: string }) {
                 <button
                   key={row.id}
                   type="button"
+                  disabled={busy}
                   aria-pressed={active}
                   onClick={() => setSelectedId(row.id)}
                   className={`flex flex-col gap-1.5 rounded-2xl border p-3 text-left transition-all ${
@@ -406,7 +295,7 @@ export function Coordinator({ exercise }: { exercise?: string }) {
 
         {/* Right: Incident Detail */}
         <div>
-          {detail && warehouse ? (
+          {detail && detail.id === selectedId && warehouse ? (
             <IncidentDetail
               key={`${detail.id}:${detail.revision}`}
               incident={detail}

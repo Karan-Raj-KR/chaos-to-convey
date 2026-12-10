@@ -1,68 +1,47 @@
-export interface RateLimitResult {
-  allowed: boolean;
-  remaining: number;
-  retryAfterSeconds: number;
+import { isIP } from "node:net";
+import { privateJson } from "./http";
+
+const limits = { audio: 15, incidents: 30, login: 10, tracking: 60, swarm: 30, "swarm-batch": 15 };
+type Endpoint = keyof typeof limits;
+const windowMs = 60_000;
+const maxClients = 2000;
+const windows = new Map<Endpoint, { clients: Map<string, number[]>; sweptAt: number }>();
+
+function clientKey(request: Request): string {
+  // Enable only behind an ingress that overwrites this header with a single client IP.
+  const header = process.env.CONVOY_TRUSTED_IP_HEADER?.trim().toLowerCase();
+  if (!header || !/^[a-z0-9-]+$/.test(header)) return "shared";
+  const value = request.headers.get(header)?.trim();
+  if (!value || value.includes("%") || !isIP(value)) return "shared";
+  return isIP(value) === 6 ? new URL(`http://[${value}]`).hostname : value;
 }
 
-interface Bucket {
-  timestamps: number[];
-}
-
-const MAX_BUCKETS = 2000;
-const buckets = new Map<string, Bucket>();
-
-function pruneExpiredBuckets(cutoff: number): void {
-  for (const [bucketKey, bucket] of buckets) {
-    bucket.timestamps = bucket.timestamps.filter((ts) => ts > cutoff);
-    if (bucket.timestamps.length === 0) {
-      buckets.delete(bucketKey);
-    }
-  }
-  while (buckets.size >= MAX_BUCKETS) {
-    const oldestKey = buckets.keys().next().value;
-    if (!oldestKey) break;
-    buckets.delete(oldestKey);
-  }
-}
-
-export function checkRateLimit(
-  key: string,
-  limit = 20,
-  windowMs = 60_000,
-  now = Date.now(),
-): RateLimitResult {
+export function rateLimit(request: Request, endpoint: Endpoint): Response | undefined {
+  const now = Date.now();
   const cutoff = now - windowMs;
-  if (!buckets.has(key) && buckets.size >= MAX_BUCKETS) {
-    pruneExpiredBuckets(cutoff);
+  const window = windows.get(endpoint) ?? { clients: new Map<string, number[]>(), sweptAt: 0 };
+  windows.set(endpoint, window);
+  const { clients } = window;
+  let key = clientKey(request);
+  if (!clients.has(key) && clients.size >= maxClients) {
+    if (window.sweptAt <= cutoff) {
+      for (const [client, times] of clients) {
+        if ((times.at(-1) ?? 0) <= cutoff) clients.delete(client);
+      }
+      window.sweptAt = now;
+    }
+    // Preserve active budgets under pressure. Additional clients share one window.
+    if (clients.size >= maxClients) key = "overflow";
   }
-
-  const bucket = buckets.get(key) ?? { timestamps: [] };
-  bucket.timestamps = bucket.timestamps.filter((ts) => ts > cutoff);
-
-  if (bucket.timestamps.length >= limit) {
-    const oldest = bucket.timestamps[0] ?? now;
-    const retryAfterSeconds = Math.max(1, Math.ceil((oldest + windowMs - now) / 1000));
-    buckets.set(key, bucket);
-    return { allowed: false, remaining: 0, retryAfterSeconds };
+  const times = (clients.get(key) ?? []).filter((time) => time > cutoff);
+  if (times.length >= limits[endpoint]) {
+    const retry = Math.ceil((times[0]! - cutoff) / 1000);
+    return privateJson({ error: "Too many requests. Retry shortly." }, 429, { "Retry-After": String(retry) });
   }
-
-  bucket.timestamps.push(now);
-  buckets.set(key, bucket);
-  return {
-    allowed: true,
-    remaining: Math.max(0, limit - bucket.timestamps.length),
-    retryAfterSeconds: 0,
-  };
+  times.push(now);
+  clients.set(key, times);
 }
 
 export function resetRateLimits(): void {
-  buckets.clear();
-}
-
-export function extractClientKey(request: Request): string {
-  const cfIp = request.headers.get("cf-connecting-ip")?.trim();
-  const realIp = request.headers.get("x-real-ip")?.trim();
-  const forwarded = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim();
-  const raw = cfIp || realIp || forwarded || "local-client";
-  return raw.slice(0, 64);
+  windows.clear();
 }

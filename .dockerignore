@@ -4,9 +4,7 @@ node_modules
 .data
 coverage
 graphify-out
-.env
-.env.local
-.env.*.local
+.env*
 *.sqlite*
 *.log
 .DS_Store

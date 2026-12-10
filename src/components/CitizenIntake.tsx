@@ -29,7 +29,7 @@ export function CitizenIntake({ demo = false }: { demo?: boolean }) {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [receipt, setReceipt] = useState<Receipt | null>(null);
-  const [copiedTracking, setCopiedTracking] = useState(false);
+  const [copyNote, setCopyNote] = useState("");
   const receiptHeading = useRef<HTMLHeadingElement>(null);
 
   useEffect(() => {
@@ -86,7 +86,7 @@ export function CitizenIntake({ demo = false }: { demo?: boolean }) {
         return;
       }
       setReceipt(res.data);
-      setCopiedTracking(false);
+      setCopyNote("");
     } finally {
       setSubmitting(false);
     }
@@ -103,10 +103,9 @@ export function CitizenIntake({ demo = false }: { demo?: boolean }) {
     if (!trackingUrl) return;
     try {
       await navigator.clipboard.writeText(trackingUrl);
-      setCopiedTracking(true);
-      window.setTimeout(() => setCopiedTracking(false), 1800);
+      setCopyNote("Tracking link copied.");
     } catch {
-      setCopiedTracking(false);
+      setCopyNote("Select the tracking link above to copy it manually.");
     }
   };
 
@@ -125,103 +124,124 @@ export function CitizenIntake({ demo = false }: { demo?: boolean }) {
           if (!submitting) void submitHelp(demo);
         }}
       >
-        <div className={styles.fieldHeading}>
-          <label htmlFor="citizen-sos-input">What happened?</label>
-          <div className={styles.languages} role="group" aria-label="SOS language">
-            {([
-              { id: "ta", label: "தமிழ்" },
-              { id: "en", label: "English" },
-              { id: "tanglish", label: "Tanglish" },
-            ] as const).map((lang) => (
-              <button
-                key={lang.id}
-                type="button"
-                onClick={() => setLanguageHint(lang.id)}
-                aria-pressed={languageHint === lang.id}
-              >
-                {lang.label}
-              </button>
-            ))}
+        {demo && <p className={styles.hint}>Stage Demo sends the sample report and location shown below.</p>}
+        <fieldset disabled={demo || submitting} aria-label="Report details" className={styles.reportFields}>
+          <div className={styles.fieldHeading}>
+            <label htmlFor="citizen-sos-input">What happened?</label>
+            <div className={styles.languages} role="group" aria-label="SOS language">
+              {([
+                { id: "ta", label: "தமிழ்" },
+                { id: "en", label: "English" },
+                { id: "tanglish", label: "Tanglish" },
+              ] as const).map((lang) => (
+                <button
+                  key={lang.id}
+                  lang={lang.id === "tanglish" ? "ta-Latn" : lang.id}
+                  type="button"
+                  onClick={() => setLanguageHint(lang.id)}
+                  aria-pressed={languageHint === lang.id}
+                >
+                  {lang.label}
+                </button>
+              ))}
+            </div>
           </div>
-        </div>
-        <div className={styles.composer}>
-          <textarea
-            id="citizen-sos-input"
-            rows={3}
-            value={sosText}
-            onChange={(event) => setSosText(event.target.value)}
-            placeholder="e.g. Floodwater has entered our home. We need a rescue boat and two insulin packs."
-          />
-          <div className={styles.composerTools}>
-            <VoiceIntakeControls
-              languageHint={languageHint}
-              sosText={sosText}
-              onTranscript={setSosText}
-              onDetectedLanguage={setLanguageHint}
-              onLandmarkHint={(hint) => {
-                if (!landmark.trim()) setLandmark(hint);
-              }}
+          <div className={styles.composer}>
+            <textarea
+              id="citizen-sos-input"
+              required={!demo}
+              maxLength={2000}
+              lang={languageHint === "tanglish" ? "ta-Latn" : languageHint}
+              aria-describedby="sos-length"
+              rows={3}
+              value={sosText}
+              onChange={(event) => setSosText(event.target.value)}
+              placeholder="e.g. Floodwater has entered our home. We need a rescue boat and two insulin packs."
             />
-            <span className={styles.counter}>{sosText.length}/2000</span>
-          </div>
-        </div>
-
-        <div className={styles.location}>
-          <label htmlFor="citizen-landmark">Landmark or neighbourhood</label>
-          <div className={styles.locationInput}>
-            <MapPin size={17} aria-hidden="true" />
-            <input
-              id="citizen-landmark"
-              type="text"
-              value={landmark}
-              onChange={(event) => setLandmark(event.target.value)}
-              placeholder="e.g. Velachery MRTS station"
-            />
-          </div>
-          <div className={styles.presets}>
-            {Object.values(CHENNAI_LOCALITIES).map((loc) => (
-              <button
-                key={loc.name}
-                type="button"
-                aria-pressed={landmark === loc.name && pinLat === String(loc.point[0]) && pinLng === String(loc.point[1])}
-                onClick={() => {
-                  setLandmark(loc.name);
-                  setPinLat(String(loc.point[0]));
-                  setPinLng(String(loc.point[1]));
+            <div className={styles.composerTools}>
+              {!demo && <VoiceIntakeControls
+                languageHint={languageHint}
+                sosText={sosText}
+                onTranscript={setSosText}
+                onDetectedLanguage={setLanguageHint}
+                onLandmarkHint={(hint) => {
+                  if (!landmark.trim()) setLandmark(hint);
                 }}
-              >
-                {loc.name}
-              </button>
-            ))}
+              />}
+              <span id="sos-length" className={styles.counter}>{sosText.length}/2000 characters</span>
+            </div>
           </div>
 
-          <details className={styles.coordinates}>
-            <summary>
-              <LocateFixed size={16} aria-hidden="true" />
-              <span>{pinLat && pinLng ? "Location pin added" : "Add a location pin"}</span>
-              <ChevronDown size={15} aria-hidden="true" />
-            </summary>
-            <button type="button" onClick={handleUseLocation} className={styles.secondary}>
-              Use my GPS location
-            </button>
-            <div className={styles.coordinateFields}>
+          <div className={styles.location}>
+            <label htmlFor="citizen-landmark">Landmark or neighbourhood</label>
+            <div className={styles.locationInput}>
+              <MapPin size={17} aria-hidden="true" />
               <input
-                inputMode="decimal"
-                aria-label="Latitude (optional)"
-                value={pinLat}
-                onChange={(event) => setPinLat(event.target.value)}
-                placeholder="Latitude"
-              />
-              <input
-                inputMode="decimal"
-                aria-label="Longitude (optional)"
-                value={pinLng}
-                onChange={(event) => setPinLng(event.target.value)}
-                placeholder="Longitude"
+                id="citizen-landmark"
+                type="text"
+                maxLength={120}
+                required={!demo && !pinLat.trim() && !pinLng.trim()}
+                aria-describedby="location-hint"
+                value={landmark}
+                onChange={(event) => setLandmark(event.target.value)}
+                placeholder="e.g. Velachery MRTS station"
               />
             </div>
-          </details>
-        </div>
+            <p id="location-hint" className={styles.hint}>Enter a landmark or add both coordinates below. GPS is optional.</p>
+            <div className={styles.presets}>
+              {Object.values(CHENNAI_LOCALITIES).map((loc) => (
+                <button
+                  key={loc.name}
+                  type="button"
+                  aria-pressed={landmark === loc.name && pinLat === String(loc.point[0]) && pinLng === String(loc.point[1])}
+                  onClick={() => {
+                    setLandmark(loc.name);
+                    setPinLat(String(loc.point[0]));
+                    setPinLng(String(loc.point[1]));
+                  }}
+                >
+                  {loc.name}
+                </button>
+              ))}
+            </div>
+
+            <details className={styles.coordinates}>
+              <summary>
+                <LocateFixed size={16} aria-hidden="true" />
+                <span>{pinLat && pinLng ? "Location pin added" : "Add a location pin"}</span>
+                <ChevronDown size={15} aria-hidden="true" />
+              </summary>
+              <button type="button" onClick={handleUseLocation} className={styles.secondary}>
+                Use my GPS location
+              </button>
+              <div className={styles.coordinateFields}>
+                <label>
+                  Latitude
+                  <input
+                    type="number" min={-90} max={90} step="any"
+                    required={!demo && Boolean(pinLng.trim())}
+                    inputMode="decimal"
+                    value={pinLat}
+                    onChange={(event) => setPinLat(event.target.value)}
+                    placeholder="e.g. 12.98"
+                  />
+                </label>
+                <label>
+                  Longitude
+                  <input
+                    type="number" min={-180} max={180} step="any"
+                    required={!demo && Boolean(pinLat.trim())}
+                    inputMode="decimal"
+                    value={pinLng}
+                    onChange={(event) => setPinLng(event.target.value)}
+                    placeholder="e.g. 80.22"
+                  />
+                </label>
+              </div>
+            </details>
+          </div>
+
+        </fieldset>
 
         {error ? <p role="alert" className={styles.error}>{error}</p> : null}
 
@@ -249,13 +269,13 @@ export function CitizenIntake({ demo = false }: { demo?: boolean }) {
             <p className={styles.trackingUrl}>{trackingUrl}</p>
             <div className={styles.receiptActions}>
               <button type="button" onClick={copyTrackingLink} className={styles.secondary}>
-                {copiedTracking ? <Check size={15} aria-hidden="true" /> : <Copy size={15} aria-hidden="true" />}
-                {copiedTracking ? "Copied" : "Copy link"}
+                <Copy size={15} aria-hidden="true" /> Copy link
               </button>
               <Link href={`/track/${receipt.tracking}`} className={styles.secondary}>
                 Open status tracker <ArrowUpRight size={15} aria-hidden="true" />
               </Link>
             </div>
+            <p role="status">{copyNote}</p>
             {receipt.demoAccess ? (
               <Link
                 href={`/coordinator?exercise=${encodeURIComponent(receipt.demoAccess)}`}
@@ -295,17 +315,16 @@ export function CitizenIntake({ demo = false }: { demo?: boolean }) {
           </ol>
         </section>
 
-        <button
+        {!demo && <button
           type="button"
           onClick={() => void submitHelp(true)}
           disabled={submitting}
           className={styles.exercise}
-          aria-label="Run Stage Demo Velachery Tamil exercise"
         >
           <span><Play size={17} aria-hidden="true" /></span>
           <span><strong>Try the Velachery exercise</strong><small>Simulated flood relief walkthrough</small></span>
           <ArrowUpRight size={19} aria-hidden="true" />
-        </button>
+        </button>}
       </aside>
     </div>
   );

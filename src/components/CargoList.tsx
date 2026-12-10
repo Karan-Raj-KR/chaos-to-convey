@@ -1,6 +1,7 @@
 "use client";
 
 import { supplyLabels } from "@/lib/chennai";
+import { supplyKinds } from "@/lib/schemas";
 import type { Supplies } from "@/lib/types";
 
 export function CargoList({
@@ -10,9 +11,7 @@ export function CargoList({
   supplies: Partial<Supplies>;
   tone?: "neutral" | "assigned" | "pending";
 }) {
-  const entries = (Object.keys(supplyLabels) as Array<keyof Supplies>).filter(
-    (key) => typeof supplies[key] === "number" && (supplies[key] ?? 0) > 0,
-  );
+  const entries = supplyKinds.filter((kind) => (supplies[kind] ?? 0) > 0);
 
   if (entries.length === 0) {
     return <p className="text-xs font-medium text-slate-500">None</p>;

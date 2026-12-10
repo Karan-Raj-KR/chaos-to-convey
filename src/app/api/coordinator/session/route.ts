@@ -2,12 +2,13 @@ import { isDemoOnly } from "@/lib/deployment";
 import { z } from "zod";
 import {
   clearSessionCookie,
+  coordinatorKey,
   createSessionCookie,
   isCoordinator,
   verifyAccessKey,
 } from "@/lib/coordinator-auth";
 import { BadRequest, privateJson, readJson } from "@/lib/http";
-import { checkRateLimit, extractClientKey } from "@/lib/rate-limit";
+import { rateLimit } from "@/lib/rate-limit";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -22,19 +23,11 @@ export async function GET(request: Request): Promise<Response> {
 
 export async function POST(request: Request): Promise<Response> {
   if (isDemoOnly()) return privateJson({ error: "Open a demo exercise from Request Help." }, 403);
-  if (process.env.NODE_ENV !== "test") {
-    const rate = checkRateLimit(`login:${extractClientKey(request)}`, 10, 60_000);
-    if (!rate.allowed) {
-      return privateJson(
-        { error: "Too many login attempts. Retry shortly." },
-        429,
-        { "Retry-After": String(rate.retryAfterSeconds) },
-      );
-    }
-  }
+  const limited = rateLimit(request, "login");
+  if (limited) return limited;
 
   try {
-    if (!process.env.COORDINATOR_ACCESS_KEY?.trim()) {
+    if (!coordinatorKey()) {
       return privateJson(
         { error: "Coordinator access key is not configured on this server." },
         503,
@@ -58,10 +51,10 @@ export async function POST(request: Request): Promise<Response> {
   }
 }
 
-export async function DELETE(): Promise<Response> {
+export async function DELETE(request: Request): Promise<Response> {
   return privateJson(
     { authenticated: false },
     200,
-    { "Set-Cookie": clearSessionCookie() },
+    { "Set-Cookie": clearSessionCookie(request) },
   );
 }

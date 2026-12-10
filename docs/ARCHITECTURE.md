@@ -6,7 +6,7 @@
 
 - `/` is the citizen intake. `/?demo=1` creates a fresh synthetic exercise on submit. Citizen requests supply a landmark or pin, SOS text, and optional language.
 - `/track/[token]` shows a sanitized status projection. The unguessable link is a bearer capability with no account requirement. Only its hash is stored. Tracking responses use no-store semantics and no referrer.
-- `/coordinator` requires a server-checked session issued for the configured access key. A separate per-exercise capability grants access only to its seeded incident and isolated stock. The exercise capability is absent from the tracking view.
+- `/coordinator` requires a server-checked session issued for the configured access key. The HttpOnly cookie contains a random token. SQLite stores its keyed digest and eight-hour expiry. Logout deletes the row, and rotating the coordinator key invalidates existing sessions. A separate per-exercise capability grants access only to its seeded incident and isolated stock. The exercise capability is absent from the tracking view.
 - `/driver` uses the existing client-safe SMS codec and needs no network after page assets load.
 - Intake, private tracking, and authenticated queue and action handlers separate citizen data from coordinator projections. The swarm endpoint can read live stock for an authenticated preview or use a demo fixture. Multi-hub batch assessments run only as a simulation. The warehouse endpoint reads the same SQLite stock as the coordinator. A confirmed assignment is the only live deduction.
 
@@ -26,3 +26,5 @@ Gemini stays server-side. Calls use structured JSON, timeouts, and Zod. Tamil an
 ## Durable and disposable deployments
 
 Use the same named Docker volume at `/var/lib/convoy` across container replacements, or set `CONVOY_DB_PATH` to a writable file on persistent single-host storage. Keep the SQLite database and its WAL sidecar on that volume. The Cloud Run launcher and the default Vercel configuration use an ephemeral SQLite file. A shared API entry point on Vercel keeps routes together within a function instance, while a cold start, replacement, or separate instance can lose or isolate its state. Set `CONVOY_DEMO_ONLY=1` for a public exercise to disable live intake and coordinator sessions. A live cloud pilot requires a durable transactional datastore.
+
+The coordinator editor compares its draft with the saved assessment before enabling confirmation. Citizen tracking reads only the fields in the public status projection. Public endpoint throttles run in tests and in production. Only an explicitly trusted reverse proxy may supply per-client addresses for those throttles.

@@ -1,7 +1,7 @@
 import { isCoordinator } from "@/lib/coordinator-auth";
 import { getInitialHubRecords } from "@/lib/demo-hubs";
 import { BadRequest, privateJson, readJson } from "@/lib/http";
-import { checkRateLimit, extractClientKey } from "@/lib/rate-limit";
+import { rateLimit } from "@/lib/rate-limit";
 import { batchSosIntakeSchema } from "@/lib/schemas";
 import { runSwarmBatch } from "@/lib/swarm";
 
@@ -16,14 +16,8 @@ export async function POST(request: Request): Promise<Response> {
       : privateJson({ error: "Open the batch exercise with demo=1." }, 401);
   }
 
-  if (process.env.NODE_ENV !== "test") {
-    const rate = checkRateLimit(`swarm-batch:${extractClientKey(request)}`, 15, 60_000);
-    if (!rate.allowed) {
-      return privateJson({ error: "Rate limit exceeded. Retry shortly." }, 429, {
-        "Retry-After": String(rate.retryAfterSeconds),
-      });
-    }
-  }
+  const limited = rateLimit(request, "swarm-batch");
+  if (limited) return limited;
   try {
     const parsed = batchSosIntakeSchema.safeParse(await readJson(request, 3 * 1024 * 1024));
     if (!parsed.success) {

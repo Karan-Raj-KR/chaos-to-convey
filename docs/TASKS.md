@@ -58,3 +58,12 @@
 - [x] Publish automated hold reasons to citizen tracking. Verify a blocked-road hold, alternate, and restart in the compiled app, with 29 passing tests.
 
 - [x] Consolidate coordinator road evidence validation, reject missing warehouse scopes, and remove unused external routing. Verify 32 tests and the compiled hub-to-direct restart scenario.
+
+## Submission quality review · 2026-12-10
+
+- [x] Remove unused routes and the full-incident queue reader. Share Gemini response validation and enforce unused-variable checks in TypeScript.
+- [x] Require reassessment after edits, hold unresolved hazard evidence, and prevent fallback substitution for unsupported medical requests.
+- [x] Revoke sessions on sign-out, ignore untrusted proxy headers, limit JSON streams, and discard unfinished microphone recordings.
+- [x] Verify 50 Vitest tests, type checking, lint, the production webpack build, a two-process reservation race and the restart handoff.
+- [x] Add the mobile and desktop Playwright and axe journey to CI.
+- [ ] Obtain a passing Chromium CI result, a manual screen-reader walkthrough and a current npm advisory result. The local browser launch and registry access were blocked.

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { RefreshCw } from "lucide-react";
 import type { HoldReason, IncidentStatus, TrackingProjection } from "@/lib/incidents";
 import { CargoList } from "./CargoList";
@@ -50,8 +50,11 @@ export function CitizenTracking({ token }: { token: string }) {
   const [data, setData] = useState<TrackingProjection | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const inFlight = useRef(false);
 
   const loadStatus = useCallback(async () => {
+    if (inFlight.current) return;
+    inFlight.current = true;
     setLoading(true);
     const res = await requestData<TrackingProjection>(
       `/api/tracking/${encodeURIComponent(token)}`,
@@ -63,19 +66,16 @@ export function CitizenTracking({ token }: { token: string }) {
       setError(null);
     }
     setLoading(false);
+    inFlight.current = false;
   }, [token]);
 
   const isTerminal = data?.status === "DELIVERED";
 
   useEffect(() => {
+    if (isTerminal) return;
     const initial = window.setTimeout(() => {
       void loadStatus();
     }, 0);
-    if (isTerminal) {
-      return () => {
-        window.clearTimeout(initial);
-      };
-    }
     const timer = window.setInterval(() => {
       if (typeof document !== "undefined" && document.visibilityState === "hidden") {
         return;
@@ -97,7 +97,11 @@ export function CitizenTracking({ token }: { token: string }) {
         <h1 className="text-base font-bold text-rose-800">
           Tracking Link Unavailable
         </h1>
-        <p className="mt-2 text-xs text-slate-600">{error}</p>
+        <p role="alert" className="mt-2 text-xs text-slate-600">{error}</p>
+        <button type="button" onClick={() => void loadStatus()} aria-disabled={loading}
+          className="mt-3 rounded-lg border border-slate-500 px-3 py-2 text-sm">
+          Try again
+        </button>
       </section>
     );
   }
@@ -108,12 +112,13 @@ export function CitizenTracking({ token }: { token: string }) {
         aria-label="Loading tracking status"
         className="mx-auto max-w-xl rounded-3xl border border-slate-200 bg-white/85 p-6 font-mono text-xs text-slate-500 shadow-sm"
       >
-        Loading private request status...
+        <p role="status">Loading private request status…</p>
       </section>
     );
   }
 
   const currentIdx = stepIndex(data.status);
+  const holdMessage = data.hold ? HOLD_LABELS[data.hold] : "Held for coordinator clearance.";
 
   return (
     <section
@@ -140,7 +145,7 @@ export function CitizenTracking({ token }: { token: string }) {
         <button
           type="button"
           onClick={() => void loadStatus()}
-          disabled={loading}
+          aria-disabled={loading}
           aria-label="Refresh relief request status"
           className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-slate-900 disabled:opacity-50"
         >
@@ -149,17 +154,23 @@ export function CitizenTracking({ token }: { token: string }) {
         </button>
       </div>
 
-      {/* Hold Banner when WAITING */}
+      <p role="status" className="sr-only">
+        {data.status === "WAITING" ? holdMessage : STEPS[currentIdx]?.detail}
+      </p>
+      {error && (
+        <p role="alert" className="rounded-xl bg-amber-50 p-3 text-sm text-amber-950">
+          The latest update is unavailable. Showing the last saved status.
+        </p>
+      )}
       {data.status === "WAITING" ? (
         <div
-          role="status"
           className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-950"
         >
           <p className="font-bold uppercase tracking-wide text-amber-800">
             Awaiting Clearance or Supplies
           </p>
           <p className="mt-1 leading-relaxed text-amber-900">
-            {data.hold ? HOLD_LABELS[data.hold] : "Held for coordinator clearance."}
+            {holdMessage}
           </p>
         </div>
       ) : null}
@@ -178,7 +189,7 @@ export function CitizenTracking({ token }: { token: string }) {
                   ? "border-emerald-300 bg-emerald-50/75"
                   : isReached
                     ? "border-slate-200 bg-slate-50/80"
-                    : "border-slate-200/80 bg-white opacity-80"
+                    : "border-slate-200/80 bg-white"
               }`}
             >
               <div className="flex items-center justify-between">
@@ -188,10 +199,10 @@ export function CitizenTracking({ token }: { token: string }) {
                 <span
                   className={`rounded-full px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase ${
                     isCurrent
-                      ? "bg-emerald-600 text-white"
+                      ? "bg-emerald-800 text-white"
                       : isReached
                         ? "bg-slate-200 text-slate-700"
-                        : "bg-slate-100 text-slate-500"
+                        : "bg-slate-100 text-slate-700"
                   }`}
                 >
                   {isCurrent ? "Current" : isReached ? "Done" : "Pending"}

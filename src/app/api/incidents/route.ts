@@ -2,22 +2,14 @@ import { isDemoOnly } from "@/lib/deployment";
 import { BadRequest, privateJson, readJson } from "@/lib/http";
 import { incidentCreateSchema } from "@/lib/incidents";
 import { incidentStore } from "@/lib/incident-store";
-import { checkRateLimit, extractClientKey } from "@/lib/rate-limit";
+import { rateLimit } from "@/lib/rate-limit";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export async function POST(request: Request): Promise<Response> {
-  if (process.env.NODE_ENV !== "test") {
-    const rate = checkRateLimit(`incidents:${extractClientKey(request)}`, 30, 60_000);
-    if (!rate.allowed) {
-      return privateJson(
-        { error: "Too many requests. Try again shortly." },
-        429,
-        { "Retry-After": String(rate.retryAfterSeconds) },
-      );
-    }
-  }
+  const limited = rateLimit(request, "incidents");
+  if (limited) return limited;
 
   try {
     const body = await readJson(request);

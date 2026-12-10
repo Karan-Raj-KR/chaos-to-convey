@@ -1,5 +1,8 @@
+import type { Metadata } from "next";
 import { CitizenTracking } from "@/components/CitizenTracking";
 import { ConvoyShell } from "@/components/ConvoyShell";
+
+export const metadata: Metadata = { title: "Private relief request status" };
 
 export default async function TrackPage({
   params,
@@ -9,7 +12,7 @@ export default async function TrackPage({
   const { token } = await params;
   return (
     <ConvoyShell>
-      <CitizenTracking token={token} />
+      <CitizenTracking key={token} token={token} />
     </ConvoyShell>
   );
 }

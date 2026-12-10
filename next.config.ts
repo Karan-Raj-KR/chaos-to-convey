@@ -13,6 +13,7 @@ const cspDirectives = [
   "font-src 'self' data:",
   "object-src 'none'",
   "base-uri 'self'",
+  "form-action 'self'",
   "frame-ancestors 'none'",
 ].join("; ");
 
@@ -39,7 +40,7 @@ const nextConfig: NextConfig = {
     const securityHeaders = [
       { key: "X-Content-Type-Options", value: "nosniff" },
       { key: "X-Frame-Options", value: "DENY" },
-      { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+      { key: "Referrer-Policy", value: "no-referrer" },
       {
         key: "Permissions-Policy",
         value: "camera=(), geolocation=(self), microphone=(self)",

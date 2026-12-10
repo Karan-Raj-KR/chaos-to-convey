@@ -74,27 +74,32 @@ export function DriverDecoder({ initialPacket = "" }: { initialPacket?: string }
 
         <textarea
           id="driver-sms-textarea"
+          aria-invalid={decoded?.ok === false}
+          aria-describedby={decoded?.ok === false ? "packet-length packet-error" : "packet-length"}
           rows={3}
           value={packet}
           onChange={(e) => setPacket(e.target.value)}
           placeholder="C1:..."
-          className="w-full resize-none rounded-2xl border border-slate-800 bg-slate-900 p-4 font-mono text-xs text-emerald-300 placeholder:text-slate-500 focus:border-slate-600 focus:outline-none"
+          className="w-full resize-y rounded-2xl border border-slate-800 bg-slate-900 p-4 font-mono text-xs text-emerald-300 placeholder:text-slate-300"
         />
 
         <div className="flex items-center justify-between font-mono text-[11px]">
           <span
+            id="packet-length"
             className={
               packet.trim().length > 160 ? "font-semibold text-rose-600" : "text-slate-500"
             }
           >
             LENGTH: {packet.trim().length}/160 CHARS
           </span>
-          {decoded?.ok ? (
-            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 font-semibold text-emerald-700">
-              <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-              CRC-16 VERIFIED
-            </span>
-          ) : null}
+          <span role="status">
+            {decoded?.ok && (
+              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 font-semibold text-emerald-800">
+                <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+                CRC-16 verified. Driver brief ready.
+              </span>
+            )}
+          </span>
         </div>
       </div>
 
@@ -105,7 +110,7 @@ export function DriverDecoder({ initialPacket = "" }: { initialPacket?: string }
               <h2 className="text-xs font-bold uppercase tracking-wider text-emerald-900">
                 Readable Driver Brief
               </h2>
-              <pre className="mt-2 whitespace-pre-wrap font-mono text-xs leading-relaxed text-slate-900">
+              <pre className="mt-2 whitespace-pre-wrap wrap-anywhere font-mono text-xs leading-relaxed text-slate-900">
                 {decoded.brief}
               </pre>
             </div>
@@ -121,7 +126,7 @@ export function DriverDecoder({ initialPacket = "" }: { initialPacket?: string }
                     className="rounded-xl border border-slate-200 bg-white px-3 py-2"
                   >
                     <span className="block text-[10px] text-slate-500">{seg.label}</span>
-                    <span className="block truncate font-semibold text-slate-900">
+                    <span className="block wrap-anywhere font-semibold text-slate-900">
                       {seg.value}
                     </span>
                   </div>
@@ -131,6 +136,7 @@ export function DriverDecoder({ initialPacket = "" }: { initialPacket?: string }
           </div>
         ) : (
           <div
+            id="packet-error"
             role="alert"
             className="rounded-2xl border border-rose-200 bg-rose-50 p-4 font-mono text-xs text-rose-800"
           >

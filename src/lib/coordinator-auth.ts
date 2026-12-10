@@ -1,82 +1,57 @@
 import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
-
 import { isDemoOnly } from "./deployment";
+import { incidentStore } from "./incident-store";
 
-const COOKIE_NAME = "convoy_coord_session";
-const SESSION_TTL_MS = 8 * 60 * 60 * 1000;
-const fallbackSigningSecret = randomBytes(32).toString("hex");
+const cookieName = "convoy_coord_session";
+const ttlSeconds = 8 * 60 * 60;
+// Reject placeholders from earlier versions of the public setup instructions.
+const exampleKeys = new Set(["replace_with_long_random_coordinator_secret", "your_long_random_coordinator_secret"]);
 
-function signingKey(): Buffer {
-  const raw =
-    process.env.COORDINATOR_SESSION_SECRET?.trim() ||
-    process.env.COORDINATOR_ACCESS_KEY?.trim() ||
-    fallbackSigningSecret;
-  return createHmac("sha256", "convoy-session-key-v1").update(raw).digest();
-}
-
-function sha256Digest(value: string): Buffer {
-  return createHash("sha256").update(value).digest();
-}
-
-function parseCookies(header: string | null): Record<string, string> {
-  const result: Record<string, string> = {};
-  if (!header) return result;
-  for (const part of header.split(";")) {
-    const idx = part.indexOf("=");
-    if (idx <= 0) continue;
-    const key = part.slice(0, idx).trim();
-    const val = part.slice(idx + 1).trim();
-    if (key) result[key] = val;
-  }
-  return result;
-}
-
-function sign(payload: string): string {
-  return createHmac("sha256", signingKey()).update(payload).digest("base64url");
+export function coordinatorKey(): string | undefined {
+  const key = process.env.COORDINATOR_ACCESS_KEY?.trim();
+  if (isDemoOnly() || !key || exampleKeys.has(key)) return undefined;
+  return key;
 }
 
 export function verifyAccessKey(candidate: string): boolean {
-  const expected = process.env.COORDINATOR_ACCESS_KEY?.trim();
-  if (isDemoOnly() || !expected || !candidate) return false;
-  return timingSafeEqual(sha256Digest(candidate), sha256Digest(expected));
+  const key = coordinatorKey();
+  const hash = (value: string) => createHash("sha256").update(value).digest();
+  return Boolean(key && candidate && timingSafeEqual(hash(candidate), hash(key)));
+}
+
+function sessionDigest(token: string, key: string): string {
+  return createHmac("sha256", key).update(process.env.COORDINATOR_SESSION_SECRET ?? "")
+    .update("\0").update(token).digest("hex");
+}
+
+function cookie(value: string, maxAge: number): string {
+  const secure = process.env.NODE_ENV === "production" ? "; Secure" : "";
+  return `${cookieName}=${value}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${maxAge}${secure}`;
+}
+
+function requestDigest(request: Request): string | undefined {
+  const header = request.headers.get("cookie") ?? "";
+  const pair = header.split(";").map(part => part.trim()).find(part => part.startsWith(`${cookieName}=`));
+  const token = pair?.slice(cookieName.length + 1);
+  const key = coordinatorKey();
+  if (key && token && /^[a-zA-Z0-9_-]{43}$/.test(token)) return sessionDigest(token, key);
 }
 
 export function createSessionCookie(): string {
-  const exp = Date.now() + SESSION_TTL_MS;
-  const payload = Buffer.from(JSON.stringify({ role: "coordinator", exp })).toString("base64url");
-  const sig = sign(payload);
-  const secure = process.env.NODE_ENV === "production" ? "; Secure" : "";
-  return `${COOKIE_NAME}=${payload}.${sig}; Path=/; HttpOnly; SameSite=Strict; Max-Age=28800${secure}`;
+  const key = coordinatorKey();
+  if (!key) throw new Error("Coordinator login is unavailable.");
+  const token = randomBytes(32).toString("base64url");
+  incidentStore().saveSession(sessionDigest(token, key), Date.now() + ttlSeconds * 1000);
+  return cookie(token, ttlSeconds);
 }
 
-export function clearSessionCookie(): string {
-  return `${COOKIE_NAME}=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0`;
+export function clearSessionCookie(request: Request): string {
+  const digest = requestDigest(request);
+  if (digest) incidentStore().revokeSession(digest);
+  return cookie("", 0);
 }
 
 export function isCoordinator(request: Request): boolean {
-  if (isDemoOnly()) return false;
-  const cookies = parseCookies(request.headers.get("cookie"));
-  const raw = cookies[COOKIE_NAME];
-  if (!raw) return false;
-  const [payload, sig] = raw.split(".", 2);
-  if (!payload || !sig) return false;
-  const expectedSig = sign(payload);
-  const a = Buffer.from(sig);
-  const b = Buffer.from(expectedSig);
-  if (a.length !== b.length || !timingSafeEqual(a, b)) return false;
-  try {
-    const parsed = JSON.parse(Buffer.from(payload, "base64url").toString("utf-8")) as {
-      role?: string;
-      exp?: number;
-    };
-    const now = Date.now();
-    return (
-      parsed.role === "coordinator" &&
-      typeof parsed.exp === "number" &&
-      parsed.exp > now &&
-      parsed.exp <= now + SESSION_TTL_MS + 60_000
-    );
-  } catch {
-    return false;
-  }
+  const digest = requestDigest(request);
+  return Boolean(digest && incidentStore().hasSession(digest));
 }

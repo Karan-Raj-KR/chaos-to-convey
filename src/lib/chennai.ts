@@ -37,82 +37,16 @@ export const exercise = {
   ] satisfies RouteReport[],
 };
 
-export interface ChennaiLocality {
+interface ChennaiLocality {
   name: string;
   point: [number, number];
-  defaultRoads: RouteReport[];
 }
 
 export const CHENNAI_LOCALITIES: Record<string, ChennaiLocality> = {
-  Velachery: {
-    name: "Velachery",
-    point: [12.9783, 80.2188],
-    defaultRoads: exercise.roads,
-  },
-  Adyar: {
-    name: "Adyar",
-    point: [13.0012, 80.2565],
-    defaultRoads: [
-      {
-        id: "kotturpuram",
-        directions: "Guindy to Adyar via Kotturpuram Bridge",
-        condition: "FLOODED",
-        note: "Adyar river bank overflow reported.",
-      },
-      {
-        id: "sardar-patel",
-        directions: "Guindy to Adyar via Sardar Patel Road",
-        condition: "CLEAR",
-      },
-    ],
-  },
-  "T Nagar": {
-    name: "T Nagar",
-    point: [13.0418, 80.2341],
-    defaultRoads: [
-      {
-        id: "mambalam",
-        directions: "Guindy to T Nagar via Mambalam Subway",
-        condition: "FLOODED",
-      },
-      {
-        id: "anna-salai",
-        directions: "Guindy to T Nagar via Anna Salai",
-        condition: "CLEAR",
-      },
-    ],
-  },
-  Saidapet: {
-    name: "Saidapet",
-    point: [13.0213, 80.2231],
-    defaultRoads: [
-      {
-        id: "maraimalai",
-        directions: "Guindy to Saidapet via Maraimalai Bridge",
-        condition: "CLEAR",
-      },
-    ],
-  },
-  Madipakkam: {
-    name: "Madipakkam",
-    point: [12.9647, 80.1961],
-    defaultRoads: [
-      {
-        id: "keelkattalai",
-        directions: "Guindy to Madipakkam via Inner Ring Road",
-        condition: "CLEAR",
-      },
-    ],
-  },
-  Tambaram: {
-    name: "Tambaram",
-    point: [12.9249, 80.1],
-    defaultRoads: [
-      {
-        id: "gst-road",
-        directions: "Guindy to Tambaram via GST Road",
-        condition: "CLEAR",
-      },
-    ],
-  },
+  Velachery: { name: "Velachery", point: [12.9783, 80.2188] },
+  Adyar: { name: "Adyar", point: [13.0012, 80.2565] },
+  "T Nagar": { name: "T Nagar", point: [13.0418, 80.2341] },
+  Saidapet: { name: "Saidapet", point: [13.0213, 80.2231] },
+  Madipakkam: { name: "Madipakkam", point: [12.9647, 80.1961] },
+  Tambaram: { name: "Tambaram", point: [12.9249, 80.1] },
 };

@@ -3,7 +3,7 @@ set -euo pipefail
 
 # Deploy Chaos-to-Convoy to Cloud Run (--max-instances 1 shares /tmp SQLite across routes).
 # Usage:
-#   GOOGLE_CLOUD_PROJECT=karan-ai-harness GEMINI_API_KEY=... COORDINATOR_ACCESS_KEY=... ./scripts/deploy-cloudrun.sh
+#   GOOGLE_CLOUD_PROJECT=your-project CONVOY_DEMO_ONLY=1 ./scripts/deploy-cloudrun.sh
 REGION="${GOOGLE_CLOUD_REGION:-asia-south1}"
 SERVICE="${CLOUD_RUN_DEMO_SERVICE:-chaos-to-convoy-demo}"
 PROJECT_ID="${GOOGLE_CLOUD_PROJECT:-$(gcloud config get-value project 2>/dev/null || true)}"
@@ -13,16 +13,22 @@ if [[ -z "${PROJECT_ID}" ]]; then
   exit 1
 fi
 
-ENV_VARS="CONVOY_DB_PATH=/tmp/convoy.sqlite,GEMINI_MODEL=${GEMINI_MODEL:-gemini-3.5-flash-lite}"
-if [[ -n "${GEMINI_API_KEY:-}" ]]; then
-  ENV_VARS="${ENV_VARS},GEMINI_API_KEY=${GEMINI_API_KEY}"
-fi
-if [[ -n "${COORDINATOR_ACCESS_KEY:-}" ]]; then
-  ENV_VARS="${ENV_VARS},COORDINATOR_ACCESS_KEY=${COORDINATOR_ACCESS_KEY}"
-fi
-if [[ "${CONVOY_DEMO_ONLY:-0}" == "1" ]]; then
-  ENV_VARS="${ENV_VARS},CONVOY_DEMO_ONLY=1"
-fi
+# Keep credentials out of process arguments. gcloud accepts JSON as a YAML mapping.
+umask 077
+env_file="$(mktemp "${TMPDIR:-/tmp}/convoy-deploy.XXXXXXXX")"
+trap 'rm -f "$env_file"' EXIT
+node --input-type=module - "$env_file" <<'NODE'
+import { writeFileSync } from "node:fs";
+const env = {
+  CONVOY_DB_PATH: "/tmp/convoy.sqlite",
+  GEMINI_MODEL: process.env.GEMINI_MODEL || "gemini-3.5-flash-lite",
+};
+for (const name of ["GEMINI_API_KEY", "COORDINATOR_ACCESS_KEY", "COORDINATOR_SESSION_SECRET", "CONVOY_TRUSTED_IP_HEADER"]) {
+  if (process.env[name]) env[name] = process.env[name];
+}
+if (process.env.CONVOY_DEMO_ONLY === "1") env.CONVOY_DEMO_ONLY = "1";
+writeFileSync(process.argv[2], JSON.stringify(env), { mode: 0o600 });
+NODE
 
 echo "Deploying ${SERVICE} to ${PROJECT_ID}/${REGION}..."
 gcloud run deploy "${SERVICE}" \
@@ -31,4 +37,4 @@ gcloud run deploy "${SERVICE}" \
   --region "${REGION}" \
   --allow-unauthenticated \
   --max-instances 1 \
-  --set-env-vars "${ENV_VARS}"
+  --env-vars-file "$env_file"

@@ -59,7 +59,7 @@ src/
 │       ├── incidents/route.ts         # POST citizen or Stage Demo SOS (saves before AI)
 │       ├── tracking/[token]/route.ts  # GET sanitized status projection (SHA-256 token lookup)
 │       ├── coordinator/route.ts       # GET/POST coordinator queue & lifecycle actions
-│       ├── coordinator/session/       # POST/DELETE HMAC-signed HttpOnly session cookie
+│       ├── coordinator/session/       # POST/DELETE revocable HttpOnly session cookie
 │       ├── swarm/route.ts             # POST single-incident 4-agent swarm assessment
 │       ├── swarm/batch/route.ts       # POST priority-arbitrated multi-SOS batch assessment
 │       ├── warehouse/route.ts         # GET authoritative Chennai warehouse balance
@@ -77,7 +77,7 @@ src/
     ├── swarm.ts                       # 4-agent Gemini JSON pipeline, hard vetoes, batch arbitration
     ├── incident-store.ts              # SQLite WAL persistence & atomic conditional stock updates
     ├── incidents.ts                   # Lifecycle Zod schemas, capability tokens, projections
-    ├── coordinator-auth.ts            # Timing-safe access key & HMAC-SHA256 session cookies
+    ├── coordinator-auth.ts            # Timing-safe access key and revocable SQLite-backed sessions
     ├── sms-codec.ts                   # <=160-char GSM-7 encoder, decoder, CRC-16 & field inspector
     ├── chennai.ts / weather.ts / routing.ts # Chennai landmarks, Open-Meteo, hub distance
     ├── demo-hubs.ts / rate-limit.ts / schemas.ts / types.ts / fallbacks/swarm.ts
@@ -94,7 +94,7 @@ docs/
 ## Tech Stack
 
 - **Framework & Language:** Next.js `16.5.1` (App Router), React `19.3.1`, TypeScript (`strict: true`)
-- **Database & Auth:** Node built-in `node:sqlite` (WAL + `BEGIN IMMEDIATE`), HMAC-SHA256 `HttpOnly; SameSite=Strict` coordinator session cookies, SHA-256 hashed capability tokens
+- **Database & Auth:** Node built-in `node:sqlite` (WAL + `BEGIN IMMEDIATE`), opaque `HttpOnly; SameSite=Strict` coordinator cookies with keyed digests in SQLite, SHA-256 hashed capability tokens
 - **AI, Audio & Vision:** `@google/genai`, `zod` (Gemini structured JSON, inline multimodal audio SOS transcription via `/api/audio-triage`, and road hazard photo vision via `HazardAgent`)
 - **Mapping, Navigation & Cloud:** `leaflet`, OpenStreetMap tiles, Open-Meteo Forecast API (`src/lib/weather.ts`), and **Google Cloud Run** (`Dockerfile`, `output: "standalone"`, `scripts/deploy-cloudrun.sh`)
 - **Testing & Quality:** `vitest`, `@vitest/coverage-v8`, `eslint` (`eslint-config-next`)
@@ -102,16 +102,16 @@ docs/
 ## Setup & Commands
 
 ```bash
-npm install
-cp .env.example .env.local
+npm ci
+cp -n .env.example .env.local
 ```
 
-Configure `.env.local` (never commit):
+Set a private random coordinator key and your Gemini API key in `.env.local`. Stage Demo works with both values empty.
 
 ```env
-GEMINI_API_KEY=your_gemini_api_key_here
+GEMINI_API_KEY=
 GEMINI_MODEL=gemini-3.5-flash-lite
-COORDINATOR_ACCESS_KEY=your_long_random_coordinator_secret
+COORDINATOR_ACCESS_KEY=
 ```
 
 ### Run & Verify
@@ -128,9 +128,11 @@ node scripts/smoke-restart.mjs # Check the built app across a process restart
 
 ## Verification
 
-- `npx vitest run` checks stale and competing assignments, shared warehouse reads, the read-only preview and demo-only batch route, and the confirmed SMS handoff.
-- After a production build, `node scripts/smoke-restart.mjs` uses compiled route handlers in two separate Node processes. It verifies the citizen sees a clearance hold when all roads are blocked, then restores the same tracking link, driver packet, and stock from an isolated SQLite file after restart, then records departure and delivery.
-- The [Chennai pitch and independent reviewer check](docs/PITCH.md) describes the two-device test and what to record.
+- `npm run test:coverage` runs Vitest. Its V8 percentages cover the domain library and API handlers. Separate view and microphone tests run in the same suite.
+- After a production build, run `node scripts/smoke-stock-race.mjs`. Two coordinator processes compete for one insulin pack. The check requires one confirmed assignment, a conflict for the other request, and a balanced ledger.
+- Run `node scripts/smoke-restart.mjs` to verify a blocked-road hold, alternate, partial assignment, and the same tracking link and SMS after a process restart. Both scripts create temporary databases.
+- For Chromium, run `npx playwright install chromium`, start the local app, then run `npm run test:a11y -- http://localhost:3000`. It exercises separate citizen and coordinator sessions at 375px and 1440px, keyboard focus, axe rules, stale tracking, and a driver decode after disconnecting. The GitHub verification workflow runs these checks on a Linux runner.
+- The two-device reviewer walkthrough is in [the Chennai pitch guide](docs/PITCH.md).
 
 ## Where to run the app
 
@@ -150,9 +152,10 @@ The supplied Vercel and Cloud Run configurations use ephemeral storage by defaul
 
 ## Security & Accessibility
 
-- **Security Headers & Rate Limiting:** `next.config.ts` sets `Content-Security-Policy` (no `'unsafe-eval'` in production), `Strict-Transport-Security`, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin`, and `Permissions-Policy`; `/api/incidents`, `/api/coordinator/session`, `/api/audio-triage`, `/api/swarm`, and `/api/swarm/batch` enforce sliding-window rate limits (`429`).
-- **Capability & Session Isolation:** Citizen tracking tokens and coordinator exercise tokens are SHA-256 hashed at rest and strictly separated; `/coordinator` requires `COORDINATOR_ACCESS_KEY` when outside an exercise link; Leaflet popups construct DOM nodes via `textContent` (no HTML injection).
-- **Accessibility:** Skip-to-content link, semantic `<header>`, `<main>`, `<nav>`, `<aside>`, `<section>`, `<article>` landmarks, `aria-label` / `aria-pressed` / `role="alert"` / `role="status"` attributes, and keyboard `focus-visible` outlines.
+- Citizen tracking reads a limited SQL projection. Coordinator sign-out revokes that session in SQLite. Sessions expire after eight hours. Rotating the access key invalidates all existing staff sessions. Staff using cookies from the earlier release must sign in once after this update.
+- Rate limits apply per endpoint and process. By default, clients share that endpoint’s budget. For per-client limits, set `CONVOY_TRUSTED_IP_HEADER` only behind an ingress that overwrites that header with one verified IP and prevents direct origin access. JSON endpoints require `application/json`.
+- Production responses set HSTS, block framing, disable content sniffing, and suppress referrers. The CSP allows same-origin form submission.
+- Each role has its own page title. Keyboard users can skip to the main content. The saved receipt receives focus. Tracking reports a failed refresh while keeping the last known status visible, and the driver decoder associates invalid packets with their error.
 
 ## Assumptions & Current Limitations
 

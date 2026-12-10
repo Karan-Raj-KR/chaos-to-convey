@@ -6,16 +6,19 @@ import { DatabaseSync } from "node:sqlite";
 import { exercise, initialStock, reliefHub } from "./chennai";
 import {
   incidentAssessmentSchema,
+  citizenReportSchema,
+  holdReasonSchema,
+  incidentStatusSchema,
+  type IncidentCreateInput,
+  type IncidentQueueSummary,
   referenceFor,
-  type HoldReason,
   type Incident,
   type IncidentAssessment,
-  type IncidentStatus,
   type OperatorAction,
   type TrackingProjection,
 } from "./incidents";
 import { encodeDispatchSms } from "./sms-codec";
-import { routeReportSchema, supplyKinds } from "./schemas";
+import { routeReportSchema, suppliesSchema, supplyKinds } from "./schemas";
 import type { RouteReport, Supplies, WarehouseInventory } from "./types";
 
 export class IncidentConflict extends Error {
@@ -53,51 +56,40 @@ function hashToken(token: string): string {
   return createHash("sha256").update(token).digest("hex");
 }
 
+const pendingSuppliesSchema = suppliesSchema.partial();
+
+type PublicStateRow = Pick<IncidentRow, "demo" | "status" | "hold" | "updated" | "cargo_json" | "pending_json">;
+
+function publicState(row: PublicStateRow): Omit<TrackingProjection, "reference"> {
+  return {
+    demo: Boolean(row.demo),
+    status: incidentStatusSchema.parse(row.status),
+    hold: holdReasonSchema.nullable().parse(row.hold),
+    updated: row.updated,
+    cargo: row.cargo_json ? suppliesSchema.parse(JSON.parse(row.cargo_json)) : null,
+    pending: row.pending_json ? pendingSuppliesSchema.parse(JSON.parse(row.pending_json)) : null,
+  };
+}
+
 function mapIncident(row: IncidentRow): Incident {
-  const report = JSON.parse(row.report_json) as Incident["report"];
-  const roads = JSON.parse(row.roads_json) as RouteReport[];
+  const report = citizenReportSchema.parse(JSON.parse(row.report_json));
+  const roads = routeReportSchema.array().parse(JSON.parse(row.roads_json));
   const assessment = row.assessment_json
     ? incidentAssessmentSchema.parse(JSON.parse(row.assessment_json))
     : null;
   if (assessment && !row.assigned) assessment.decision.smsPacket = null;
-  const cargo = row.cargo_json ? (JSON.parse(row.cargo_json) as Supplies) : null;
-  const pending = row.pending_json
-    ? (JSON.parse(row.pending_json) as Partial<Supplies>)
-    : null;
 
   return {
     id: row.id,
-    demo: Boolean(row.demo),
-    status: row.status as IncidentStatus,
-    hold: (row.hold as HoldReason | null) ?? null,
+    ...publicState(row),
     revision: row.revision,
     assigned: Boolean(row.assigned),
     assignedRevision: row.assigned_revision,
     report,
     roads,
     assessment,
-    cargo,
-    pending,
     created: row.created,
-    updated: row.updated,
   };
-}
-
-export interface IncidentCreateInput {
-  demo?: boolean;
-  sosText?: string;
-  languageHint?: Incident["report"]["languageHint"];
-  landmark?: string;
-  pin?: { lat: number; lng: number } | null;
-}
-
-export interface IncidentQueueSummary {
-  id: string;
-  status: IncidentStatus;
-  created: string;
-  reference: string;
-  location: string;
-  priority: string | null;
 }
 
 export interface IncidentStore {
@@ -109,7 +101,9 @@ export interface IncidentStore {
     demo: boolean;
   };
   get(id: string): Incident | null;
-  queue(): Incident[];
+  saveSession(digest: string, expires: number): void;
+  hasSession(digest: string): boolean;
+  revokeSession(digest: string): void;
   queueSummaries(): IncidentQueueSummary[];
   trackingView(trackingToken: string): TrackingProjection | null;
   exercise(demoAccessToken: string): Incident | null;
@@ -135,6 +129,9 @@ export function createIncidentStore(dbPath: string): IncidentStore {
   db.exec(`
     PRAGMA busy_timeout = 5000;
     PRAGMA journal_mode = WAL;
+    CREATE TABLE IF NOT EXISTS coordinator_sessions (
+      digest TEXT PRIMARY KEY, expires INTEGER NOT NULL
+    );
     CREATE TABLE IF NOT EXISTS incidents (
       id TEXT PRIMARY KEY,
       demo INTEGER NOT NULL,
@@ -197,7 +194,7 @@ export function createIncidentStore(dbPath: string): IncidentStore {
 
   return {
     create(input) {
-      const isDemo = Boolean(input.demo);
+      const isDemo = "demo" in input;
       const id = randomUUID();
       const tracking = randomBytes(24).toString("base64url");
       const demoAccess = isDemo ? randomBytes(24).toString("base64url") : null;
@@ -210,12 +207,7 @@ export function createIncidentStore(dbPath: string): IncidentStore {
             landmark: exercise.landmark,
             pin: exercise.pin,
           }
-        : {
-            sosText: input.sosText ?? "",
-            ...(input.languageHint ? { languageHint: input.languageHint } : {}),
-            ...(input.landmark ? { landmark: input.landmark } : {}),
-            pin: input.pin ?? null,
-          };
+        : citizenReportSchema.parse(input);
 
       const roads: RouteReport[] = isDemo ? exercise.roads : [];
 
@@ -265,11 +257,17 @@ export function createIncidentStore(dbPath: string): IncidentStore {
       return row ? mapIncident(row) : null;
     },
 
-    queue() {
-      const rows = db
-        .prepare(`SELECT * FROM incidents WHERE demo = 0 ORDER BY created DESC`)
-        .all() as unknown as IncidentRow[];
-      return rows.map(mapIncident);
+    saveSession(digest, expires) {
+      db.prepare("DELETE FROM coordinator_sessions WHERE expires <= ?").run(Date.now());
+      db.prepare("INSERT INTO coordinator_sessions (digest, expires) VALUES (?, ?)").run(digest, expires);
+    },
+
+    hasSession(digest) {
+      return Boolean(db.prepare("SELECT 1 FROM coordinator_sessions WHERE digest = ? AND expires > ?").get(digest, Date.now()));
+    },
+
+    revokeSession(digest) {
+      db.prepare("DELETE FROM coordinator_sessions WHERE digest = ?").run(digest);
     },
 
     queueSummaries() {
@@ -295,7 +293,7 @@ export function createIncidentStore(dbPath: string): IncidentStore {
       }>;
       return rows.map((row) => ({
         id: row.id,
-        status: row.status as IncidentStatus,
+        status: incidentStatusSchema.parse(row.status),
         created: row.created,
         reference: referenceFor(row.id),
         location: row.locality || row.landmark || "Pinned location",
@@ -304,20 +302,11 @@ export function createIncidentStore(dbPath: string): IncidentStore {
     },
 
     trackingView(trackingToken) {
-      const row = db
-        .prepare(`SELECT * FROM incidents WHERE tracking_hash = ?`)
-        .get(hashToken(trackingToken)) as IncidentRow | undefined;
-      if (!row) return null;
-      const incident = mapIncident(row);
-      return {
-        reference: referenceFor(incident.id),
-        demo: incident.demo,
-        status: incident.status,
-        hold: incident.hold,
-        updated: incident.updated,
-        cargo: incident.cargo,
-        pending: incident.pending,
-      };
+      const row = db.prepare(
+        `SELECT id, demo, status, hold, updated, cargo_json, pending_json
+         FROM incidents WHERE tracking_hash = ?`,
+      ).get(hashToken(trackingToken)) as (PublicStateRow & { id: string }) | undefined;
+      return row ? { reference: referenceFor(row.id), ...publicState(row) } : null;
     },
 
     exercise(demoAccessToken) {

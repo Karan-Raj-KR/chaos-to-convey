@@ -16,6 +16,8 @@ export function privateJson(body: unknown, status = 200, headers?: HeadersInit):
 const MAX_BODY_BYTES = 1024 * 1024;
 
 export async function readJson(request: Request, maxBytes = MAX_BODY_BYTES): Promise<unknown> {
+  const mediaType = request.headers.get("content-type")?.split(";", 1)[0]?.trim().toLowerCase();
+  if (mediaType !== "application/json") throw new BadRequest("Send an application/json body.", 415);
   const reader = request.body?.getReader();
   const decoder = new TextDecoder("utf-8", { fatal: true });
   let bytes = 0;

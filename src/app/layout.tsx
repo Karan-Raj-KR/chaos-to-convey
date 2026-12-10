@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Chaos-to-Convoy · Chennai Flood Relief Swarm",
+  title: { default: "Chaos-to-Convoy", template: "%s · Chaos-to-Convoy" },
   description:
     "Offline-first citizen-to-responder emergency flood relief and supply chain swarm for Chennai.",
   referrer: "no-referrer",

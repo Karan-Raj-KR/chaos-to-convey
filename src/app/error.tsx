@@ -11,7 +11,7 @@ export default function AppError({
   reset: () => void;
 }) {
   return (
-    <main className="mx-auto flex min-h-screen max-w-xl flex-col justify-center px-4 py-12">
+    <main id="main-content" tabIndex={-1} className="mx-auto flex min-h-screen max-w-xl flex-col justify-center px-4 py-12">
       <section
         role="alert"
         className="rounded-2xl border border-rose-200 bg-white p-7 shadow-xs"

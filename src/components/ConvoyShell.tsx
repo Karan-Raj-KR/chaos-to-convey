@@ -45,7 +45,7 @@ export function ConvoyShell({
         </nav>
       </header>
 
-      <main id="main-content" className="convoy-main">
+      <main id="main-content" tabIndex={-1} className="convoy-main">
         {children}
       </main>
     </div>

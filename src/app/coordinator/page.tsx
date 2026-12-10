@@ -1,5 +1,9 @@
+import type { Metadata } from "next";
+import { isDemoOnly } from "@/lib/deployment";
 import { ConvoyShell } from "@/components/ConvoyShell";
 import { Coordinator } from "@/components/Coordinator";
+
+export const metadata: Metadata = { title: "Chennai coordinator console" };
 
 export default async function CoordinatorPage({
   searchParams,
@@ -9,7 +13,7 @@ export default async function CoordinatorPage({
   const { exercise } = await searchParams;
   return (
     <ConvoyShell demo={Boolean(exercise)}>
-      <Coordinator exercise={exercise} />
+      <Coordinator key={exercise ?? "live"} exercise={exercise} demoOnly={isDemoOnly()} />
     </ConvoyShell>
   );
 }

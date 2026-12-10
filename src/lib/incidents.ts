@@ -120,6 +120,16 @@ export const incidentAssessmentSchema = z.object({
 });
 export type IncidentAssessment = z.infer<typeof incidentAssessmentSchema>;
 
+export type IncidentCreateInput = z.input<typeof incidentCreateSchema>;
+export interface IncidentQueueSummary {
+  id: string;
+  status: IncidentStatus;
+  created: string;
+  reference: string;
+  location: string;
+  priority: string | null;
+}
+
 export interface Incident {
   id: string;
   demo: boolean;
@@ -128,12 +138,7 @@ export interface Incident {
   revision: number;
   assigned: boolean;
   assignedRevision: number | null;
-  report: {
-    sosText: string;
-    languageHint?: z.infer<typeof languageSchema>;
-    landmark?: string;
-    pin: { lat: number; lng: number } | null;
-  };
+  report: z.infer<typeof citizenReportSchema>;
   roads: z.infer<typeof routeReportSchema>[];
   assessment: IncidentAssessment | null;
   cargo: Supplies | null;

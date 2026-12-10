@@ -51,7 +51,7 @@ const wordNumbers: Record<string, number> = {
 function parseNativeDigits(raw: string): number {
   const normalized = raw
     .replace(/[೦-೯]/gu, (d) => String(d.charCodeAt(0) - "೦".charCodeAt(0)))
-    .replace(/[௧-௯]/gu, (d) => String(d.charCodeAt(0) - 0x0be6));
+    .replace(/[௦-௯]/gu, (d) => String(d.charCodeAt(0) - 0x0be6));
   return Number(normalized);
 }
 
@@ -59,13 +59,13 @@ function requestedQuantity(text: string, item: RegExp): number {
   const match = item.exec(text);
   if (!match) return 0;
   const prefix = text.slice(0, match.index).trimEnd();
-  const digitMatch = prefix.match(/(?:^|\s)([0-9೦-೯௧-௯]{1,3})$/u)?.[1];
+  const digitMatch = prefix.match(/(?:^|\s)([0-9೦-೯௦-௯]{1,3})$/u)?.[1];
   if (digitMatch !== undefined) {
     return parseNativeDigits(digitMatch);
   }
   const wordMatch = prefix.split(/\s+/).pop()?.toLowerCase();
-  if (wordMatch && wordNumbers[wordMatch] !== undefined) {
-    return wordNumbers[wordMatch];
+  if (wordMatch && Object.hasOwn(wordNumbers, wordMatch)) {
+    return wordNumbers[wordMatch]!;
   }
   return 1;
 }
@@ -73,7 +73,7 @@ function requestedQuantity(text: string, item: RegExp): number {
 export function ruleBasedTriage({ sosText }: SosIntake): TriageReport {
   const insulinCount = requestedQuantity(
     sosText,
-    /\b(?:insulin(?:\s+packs?)?|diabetic|dialysis|oxygen)\b|ಇನ್ಸುಲಿನ್|இன்சுலின்(?:\s*பேக்)?/iu,
+    /\binsulin(?:\s+packs?)?\b|ಇನ್ಸುಲಿನ್|இன்சுலின்(?:\s*பேக்)?/iu,
   );
   const boatCount = requestedQuantity(
     sosText,
@@ -90,7 +90,7 @@ export function ruleBasedTriage({ sosText }: SosIntake): TriageReport {
     foodCrates: foodCount,
   };
   const incidentType =
-    requiredSupplies.insulinPacks > 0
+    requiredSupplies.insulinPacks > 0 || /\b(diabetic|dialysis|oxygen)\b/iu.test(sosText)
       ? "MEDICAL"
       : requiredSupplies.rescueBoats > 0
         ? "FLOOD_RESCUE"

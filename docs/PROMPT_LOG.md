@@ -86,3 +86,13 @@ A blocked assessment now updates citizen tracking with a specific hold reason. T
 The evaluation identified code quality as the weakest category. The coordinator now validates road and photo evidence with the same schema as standalone assessment, before changing incident state. Missing warehouse scopes fail closed. Removed the unused external routing integration and its test fixtures, and aligned the voice upload limit with its schema.
 
 Verified 32 tests, lint, TypeScript, and the production webpack build. The restart smoke created and confirmed the exercise through the compiled API hub, then reopened it through the direct handlers in a fresh process. The submission evaluator was not rerun.
+
+## 2026-12-10 17:14 IST · Submission quality review
+
+The user asked for an evaluator-style review of code quality, accessibility, testing and security. We traced each role and tested observable failures. Confirming a corrected triage now requires another assessment. Missing photo findings and unresolved road vetoes require review. The medical fallback keeps unsupported requests urgent without assigning unrelated insulin. Gemini audio and text share the same structured response validation.
+
+Staff sessions now expire and revoke in SQLite. Public handlers use the same throttles in production and tests. Keyboard users can focus the saved receipt, and the tracker reports a failed refresh while retaining its last status. Leaving the intake form discards an unfinished audio note. Stage Demo uses fixed sample evidence.
+
+All 50 Vitest tests passed, including a shuffled run. Backend V8 coverage measured 94.21% of lines and 77.88% of branches. Strict TypeScript, ESLint and the webpack production build passed. Two compiled coordinator processes competed for the last pack, with one successful reservation and one conflict. A separate restart test restored the tracking link, 74-character packet and stock through delivery. Configured credentials were absent from the submission files and browser assets. A local gcloud stub checked the deployment command with synthetic values.
+
+The Chromium and axe journey is wired into the repository verification workflow. This machine denied Chromium launch and the npm advisory registry was unreachable. A browser pass, assistive technology walkthrough, current advisory result and new competition score remain unverified. This run used synthetic data and mocked or unavailable external services.
