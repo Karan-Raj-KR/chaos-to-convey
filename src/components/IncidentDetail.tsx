@@ -4,7 +4,7 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useState } from "react";
 import { Check, Copy, ShieldCheck, Truck } from "lucide-react";
-import { reliefHub, supplyLabels } from "@/lib/chennai";
+import { initialStock, supplyLabels } from "@/lib/chennai";
 import {
   referenceFor,
   type HoldReason,
@@ -39,6 +39,47 @@ function badgeClass(state: string): string {
     default:
       return "border-slate-200 bg-slate-100 text-slate-700";
   }
+}
+
+function StockRing({
+  label,
+  value,
+  max,
+  stroke,
+}: {
+  label: string;
+  value: number;
+  max: number;
+  stroke: string;
+}) {
+  const pct = max > 0 ? Math.min(100, Math.round((value / max) * 100)) : 0;
+  const radius = 16;
+  const circ = 2 * Math.PI * radius;
+  const dash = circ - (pct / 100) * circ;
+  return (
+    <div className="flex items-center gap-2 rounded-2xl border border-slate-200/80 bg-slate-50/85 px-3 py-1.5">
+      <svg width="38" height="38" viewBox="0 0 40 40" className="-rotate-90" aria-hidden="true">
+        <circle cx="20" cy="20" r={radius} fill="none" stroke="#e2e8f0" strokeWidth="4" />
+        <circle
+          cx="20"
+          cy="20"
+          r={radius}
+          fill="none"
+          stroke={stroke}
+          strokeWidth="4"
+          strokeLinecap="round"
+          strokeDasharray={circ}
+          strokeDashoffset={dash}
+        />
+      </svg>
+      <div className="leading-tight">
+        <span className="block font-mono text-xs font-bold tabular-nums text-slate-900">
+          {value}/{max}
+        </span>
+        <span className="block text-[10px] font-medium text-slate-500">{label}</span>
+      </div>
+    </div>
+  );
 }
 
 export function IncidentDetail({
@@ -124,12 +165,25 @@ export function IncidentDetail({
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5 rounded-2xl bg-slate-900 px-4 py-2 font-mono text-xs text-white shadow-sm">
-          <span className="text-[11px] text-slate-400">{reliefHub.id} Stock</span>
-          <strong className="tabular-nums text-emerald-400">
-            {warehouse.stock.insulinPacks} INS · {warehouse.stock.rescueBoats} BOAT ·{" "}
-            {warehouse.stock.foodCrates} FOOD
-          </strong>
+        <div className="flex flex-wrap items-center gap-2">
+          <StockRing
+            label="Insulin"
+            value={warehouse.stock.insulinPacks}
+            max={initialStock.insulinPacks}
+            stroke="#6366f1"
+          />
+          <StockRing
+            label="Boats"
+            value={warehouse.stock.rescueBoats}
+            max={initialStock.rescueBoats}
+            stroke="#10b981"
+          />
+          <StockRing
+            label="Food"
+            value={warehouse.stock.foodCrates}
+            max={initialStock.foodCrates}
+            stroke="#f59e0b"
+          />
         </div>
       </div>
 

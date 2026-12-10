@@ -102,34 +102,92 @@ export function CitizenIntake({ demo = false }: { demo?: boolean }) {
   };
 
   return (
-    <div className="mx-auto grid max-w-5xl grid-cols-1 gap-6 lg:grid-cols-[1.2fr_0.8fr]">
+    <div className="mx-auto flex max-w-5xl flex-col gap-5">
+      {/* Guided Entry & Quick Cards for Citizens, Judges & Evaluators */}
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <button
+          type="button"
+          onClick={() => void submitHelp(true)}
+          disabled={submitting}
+          aria-label="Run Stage Demo Velachery Tamil exercise"
+          className="group flex items-center justify-between rounded-3xl border border-amber-200/90 bg-gradient-to-br from-amber-50 via-white to-orange-50/80 p-4 text-left shadow-[0_12px_28px_-14px_rgba(245,158,11,0.28)] transition-transform hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-indigo-600 disabled:opacity-50"
+        >
+          <div className="min-w-0 pr-3">
+            <span className="inline-flex items-center gap-1.5 font-mono text-[10px] font-bold uppercase tracking-wider text-amber-800">
+              <Play className="h-3 w-3 fill-amber-600 text-amber-700" aria-hidden="true" />
+              1-Click Guided Demo
+            </span>
+            <strong className="mt-1 block text-sm font-bold text-slate-900">
+              Launch Velachery Exercise
+            </strong>
+            <span className="mt-0.5 block text-xs text-slate-600">
+              Tamil SOS, road veto &amp; partial stock
+            </span>
+          </div>
+          <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-amber-500 text-white shadow-sm transition-transform group-hover:scale-105">
+            <Play className="h-4 w-4 fill-white" aria-hidden="true" />
+          </span>
+        </button>
+
+        <Link
+          href="/coordinator"
+          className="group flex items-center justify-between rounded-3xl border border-indigo-200/90 bg-gradient-to-br from-indigo-50 via-white to-sky-50/80 p-4 shadow-[0_12px_28px_-14px_rgba(99,102,241,0.25)] transition-transform hover:-translate-y-0.5"
+        >
+          <div className="min-w-0 pr-3">
+            <span className="block font-mono text-[10px] font-bold uppercase tracking-wider text-indigo-700">
+              4-Agent Swarm Console
+            </span>
+            <strong className="mt-1 block text-sm font-bold text-slate-900">
+              Open Coordinator Desk
+            </strong>
+            <span className="mt-0.5 block text-xs text-slate-600">
+              Live map, vetoes &amp; instant demo launch
+            </span>
+          </div>
+          <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-indigo-600 text-white shadow-sm transition-transform group-hover:scale-105">
+            <ExternalLink className="h-4 w-4" aria-hidden="true" />
+          </span>
+        </Link>
+
+        <Link
+          href="/driver"
+          className="group flex items-center justify-between rounded-3xl border border-emerald-200/90 bg-gradient-to-br from-emerald-50 via-white to-teal-50/80 p-4 shadow-[0_12px_28px_-14px_rgba(16,185,129,0.25)] transition-transform hover:-translate-y-0.5"
+        >
+          <div className="min-w-0 pr-3">
+            <span className="block font-mono text-[10px] font-bold uppercase tracking-wider text-emerald-800">
+              Zero-Data Field Brief
+            </span>
+            <strong className="mt-1 block text-sm font-bold text-slate-900">
+              Offline Driver Decoder
+            </strong>
+            <span className="mt-0.5 block text-xs text-slate-600">
+              Verify 160-char GSM-7 CRC-16 SMS
+            </span>
+          </div>
+          <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-emerald-600 text-white shadow-sm transition-transform group-hover:scale-105">
+            <ExternalLink className="h-4 w-4" aria-hidden="true" />
+          </span>
+        </Link>
+      </div>
+
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1.2fr_0.8fr]">
       <section
         aria-labelledby="request-help-heading"
-        className="rounded-3xl border border-slate-200/90 bg-white/85 p-6 shadow-[0_20px_50px_-18px_rgba(15,23,42,0.1)] backdrop-blur-md sm:p-7"
+        className="rounded-3xl border border-white/90 bg-white/85 p-6 shadow-[0_20px_50px_-18px_rgba(15,23,42,0.1)] backdrop-blur-md sm:p-7"
       >
-        <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-200/80 pb-4">
+        <div className="flex flex-wrap items-center gap-3.5 border-b border-slate-200/80 pb-4">
+          <div className="convoy-orb h-11 w-11 shrink-0 rounded-full" aria-hidden="true" />
           <div>
-            <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-emerald-700">
+            <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-indigo-700">
               Chennai Flood Dispatch Intake
             </p>
             <h1
               id="request-help-heading"
-              className="mt-1 text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl"
+              className="mt-0.5 text-2xl font-bold tracking-tight text-slate-900"
             >
-              Request Help
+              How can we help right now?
             </h1>
           </div>
-
-          <button
-            type="button"
-            onClick={() => void submitHelp(true)}
-            disabled={submitting}
-            aria-label="Run Stage Demo Velachery Tamil exercise"
-            className="inline-flex items-center gap-1.5 rounded-full border border-amber-300 bg-amber-50 px-3.5 py-2 text-xs font-semibold text-amber-900 shadow-xs transition-colors hover:bg-amber-100 focus-visible:outline-2 focus-visible:outline-slate-900 disabled:opacity-50"
-          >
-            <Play className="h-3.5 w-3.5 fill-amber-600 text-amber-700" aria-hidden="true" />
-            Stage Demo Exercise
-          </button>
         </div>
 
         <p className="mt-4 text-sm leading-relaxed text-slate-600">
@@ -420,6 +478,7 @@ export function CitizenIntake({ demo = false }: { demo?: boolean }) {
           </div>
         )}
       </aside>
+      </div>
     </div>
   );
 }

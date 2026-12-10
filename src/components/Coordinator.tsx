@@ -164,60 +164,97 @@ export function Coordinator({ exercise }: { exercise?: string }) {
 
   if (needsAuth) {
     return (
-      <section
-        aria-labelledby="coord-login-heading"
-        className="mx-auto max-w-md rounded-3xl border border-slate-200/90 bg-white/90 p-7 shadow-[0_20px_50px_-18px_rgba(15,23,42,0.12)] backdrop-blur-md"
-      >
-        <div className="flex items-center gap-2.5">
-          <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-slate-900 text-white">
-            <KeyRound className="h-4 w-4" aria-hidden="true" />
-          </span>
-          <h1 id="coord-login-heading" className="text-base font-bold tracking-tight text-slate-900">
-            Coordinator Sign-In
-          </h1>
-        </div>
-        <p className="mt-3 text-xs leading-relaxed text-slate-600">
-          Enter the server-configured `COORDINATOR_ACCESS_KEY` to access live Chennai
-          citizen reports and reserve Guindy relief hub stock.
-        </p>
-        <form onSubmit={handleLogin} className="mt-4 flex flex-col gap-3">
-          <input
-            type="password"
-            aria-label="Coordinator access key"
-            value={accessKey}
-            onChange={(e) => setAccessKey(e.target.value)}
-            placeholder="Coordinator access key"
-            className="rounded-xl border border-slate-200 bg-slate-50/80 px-3.5 py-2.5 font-mono text-xs text-slate-900 placeholder:text-slate-400 focus:border-slate-400 focus:bg-white focus:outline-none"
-          />
-          {error ? (
-            <p role="alert" className="text-xs font-medium text-rose-700">
-              {error}
+      <div className="mx-auto grid max-w-4xl grid-cols-1 gap-5 md:grid-cols-2">
+        <section
+          aria-labelledby="coord-demo-heading"
+          className="flex flex-col justify-between gap-4 rounded-3xl border border-indigo-200/90 bg-gradient-to-br from-indigo-50/90 via-white to-sky-50/80 p-7 shadow-[0_20px_50px_-18px_rgba(79,70,229,0.2)] backdrop-blur-md"
+        >
+          <div>
+            <div className="flex items-center gap-3">
+              <span className="convoy-orb inline-flex h-10 w-10 shrink-0 rounded-full" aria-hidden="true" />
+              <div>
+                <p className="font-mono text-[10px] font-bold uppercase tracking-wider text-indigo-700">
+                  No Access Key Needed · 1-Click Walkthrough
+                </p>
+                <h1 id="coord-demo-heading" className="text-lg font-bold tracking-tight text-slate-900">
+                  Stage Demo Swarm Console
+                </h1>
+              </div>
+            </div>
+            <p className="mt-3 text-xs leading-relaxed text-slate-600">
+              Launch an isolated Chennai Velachery flood exercise right now. Inspect live
+              triage, road veto enforcement, partial stock reservation, the Chennai map, and
+              the 160-char offline driver SMS packet.
             </p>
-          ) : null}
-          <button
-            type="submit"
-            disabled={busy || !accessKey.trim()}
-            className="rounded-full bg-slate-900 px-4 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-slate-800 disabled:opacity-50"
-          >
-            {busy ? "Verifying..." : "Unlock Console"}
-          </button>
-        </form>
+            <div className="mt-4 grid grid-cols-3 gap-2 font-mono text-[11px]">
+              <div className="rounded-2xl border border-white bg-white/80 p-2.5 text-center shadow-2xs">
+                <span className="block text-[10px] text-slate-500">Intake</span>
+                <strong className="text-slate-900">Tamil SOS</strong>
+              </div>
+              <div className="rounded-2xl border border-white bg-white/80 p-2.5 text-center shadow-2xs">
+                <span className="block text-[10px] text-slate-500">Swarm</span>
+                <strong className="text-indigo-700">4 Agents</strong>
+              </div>
+              <div className="rounded-2xl border border-white bg-white/80 p-2.5 text-center shadow-2xs">
+                <span className="block text-[10px] text-slate-500">Offline</span>
+                <strong className="text-emerald-700">CRC SMS</strong>
+              </div>
+            </div>
+          </div>
 
-        <div className="mt-5 border-t border-slate-200/80 pt-4">
-          <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-slate-500">
-            No access key? Try isolated stage exercise
-          </p>
           <button
             type="button"
             disabled={busy}
             onClick={() => void handleLaunchDemoConsole()}
-            className="mt-2.5 inline-flex w-full items-center justify-center gap-1.5 rounded-full border border-amber-300 bg-amber-50 px-4 py-2.5 text-xs font-semibold text-amber-900 transition-colors hover:bg-amber-100 disabled:opacity-50"
+            className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-indigo-600 px-5 py-3 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-indigo-700 disabled:opacity-50"
           >
-            <Play className="h-3.5 w-3.5 fill-amber-600 text-amber-700" aria-hidden="true" />
-            Launch Isolated Stage Demo Console
+            <Play className="h-4 w-4 fill-white" aria-hidden="true" />
+            {busy ? "Creating Isolated Exercise..." : "Launch Stage Demo Console"}
           </button>
-        </div>
-      </section>
+        </section>
+
+        <section
+          aria-labelledby="coord-login-heading"
+          className="flex flex-col justify-between rounded-3xl border border-slate-200/90 bg-white/90 p-7 shadow-[0_20px_50px_-18px_rgba(15,23,42,0.1)] backdrop-blur-md"
+        >
+          <div>
+            <div className="flex items-center gap-2.5">
+              <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-slate-900 text-white">
+                <KeyRound className="h-4 w-4" aria-hidden="true" />
+              </span>
+              <h2 id="coord-login-heading" className="text-base font-bold tracking-tight text-slate-900">
+                Live Coordinator Sign-In
+              </h2>
+            </div>
+            <p className="mt-3 text-xs leading-relaxed text-slate-600">
+              Authorized responders enter the server-configured `COORDINATOR_ACCESS_KEY`
+              to review live public citizen reports and commit Guindy hub inventory.
+            </p>
+          </div>
+          <form onSubmit={handleLogin} className="mt-4 flex flex-col gap-3">
+            <input
+              type="password"
+              aria-label="Coordinator access key"
+              value={accessKey}
+              onChange={(e) => setAccessKey(e.target.value)}
+              placeholder="Coordinator access key"
+              className="rounded-xl border border-slate-200 bg-slate-50/80 px-3.5 py-2.5 font-mono text-xs text-slate-900 placeholder:text-slate-400 focus:border-slate-400 focus:bg-white focus:outline-none"
+            />
+            {error ? (
+              <p role="alert" className="text-xs font-medium text-rose-700">
+                {error}
+              </p>
+            ) : null}
+            <button
+              type="submit"
+              disabled={busy || !accessKey.trim()}
+              className="rounded-full bg-slate-900 px-4 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-slate-800 disabled:opacity-50"
+            >
+              {busy ? "Verifying..." : "Unlock Live Console"}
+            </button>
+          </form>
+        </section>
+      </div>
     );
   }
 

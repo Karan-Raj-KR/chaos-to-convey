@@ -27,16 +27,16 @@ export function ConvoyShell({
           <div className="flex items-center gap-3">
             <span
               aria-hidden="true"
-              className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-slate-900 text-emerald-400 shadow-sm"
+              className="convoy-orb inline-flex h-9 w-9 items-center justify-center rounded-full text-white"
             >
-              <ShieldCheck className="h-4.5 w-4.5" />
+              <ShieldCheck className="h-4.5 w-4.5 drop-shadow-xs" />
             </span>
             <div>
               <div className="flex flex-wrap items-center gap-2">
                 <span className="text-sm font-bold tracking-tight text-slate-900 sm:text-base">
                   Chaos-to-Convoy
                 </span>
-                <span className="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 font-mono text-[11px] font-medium text-slate-600">
+                <span className="rounded-full border border-indigo-200/80 bg-indigo-50/70 px-2.5 py-0.5 font-mono text-[11px] font-medium text-indigo-800">
                   Chennai · MAA-RELIEF
                 </span>
                 {demo ? (
