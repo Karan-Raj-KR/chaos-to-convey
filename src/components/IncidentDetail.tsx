@@ -20,6 +20,7 @@ const PRIMARY_ACTION_CLASS =
   "inline-flex items-center gap-1.5 rounded-full bg-emerald-700 px-4 py-2.5 text-xs font-semibold text-white shadow-sm hover:bg-emerald-800";
 const FIELD_INPUT_CLASS =
   "rounded-xl border border-slate-200 bg-slate-50/80 px-2.5 py-1.5 text-slate-900 focus:border-slate-400 focus:bg-white focus:outline-none";
+const FIELD_LABEL_CLASS = "text-[11px] font-semibold text-slate-600";
 
 const ReliefMap = dynamic(() => import("./ReliefMap"), {
   ssr: false,
@@ -202,7 +203,7 @@ export function IncidentDetail({
             </h4>
             {triage ? <fieldset disabled={busy || incident.assigned} aria-label="Reviewed triage" className="mt-2.5 grid grid-cols-2 gap-2.5 font-mono text-xs">
               <label className="flex flex-col gap-1">
-                <span className="text-[11px] font-semibold text-slate-600">Locality</span>
+                <span className={FIELD_LABEL_CLASS}>Locality</span>
                 <input
                   type="text"
                   maxLength={120}
@@ -212,7 +213,7 @@ export function IncidentDetail({
                 />
               </label>
               <label className="flex flex-col gap-1">
-                <span className="text-[11px] font-semibold text-slate-600">Priority</span>
+                <span className={FIELD_LABEL_CLASS}>Priority</span>
                 <select
                   value={overridePriority}
                   onChange={(e) =>
@@ -227,7 +228,7 @@ export function IncidentDetail({
               </label>
               {supplyKinds.map((key) => (
                 <label key={key} className="flex flex-col gap-1">
-                  <span className="text-[11px] font-semibold text-slate-600">
+                  <span className={FIELD_LABEL_CLASS}>
                     {supplyLabels[key]}
                   </span>
                   <input
