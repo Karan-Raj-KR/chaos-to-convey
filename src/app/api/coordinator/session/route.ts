@@ -7,7 +7,7 @@ import {
   isCoordinator,
   verifyAccessKey,
 } from "@/lib/coordinator-auth";
-import { BadRequest, privateJson, readJson } from "@/lib/http";
+import { BadRequest, errorJson, privateJson, readJson } from "@/lib/http";
 import { rateLimit } from "@/lib/rate-limit";
 
 export const runtime = "nodejs";
@@ -22,7 +22,7 @@ export async function GET(request: Request): Promise<Response> {
 }
 
 export async function POST(request: Request): Promise<Response> {
-  if (isDemoOnly()) return privateJson({ error: "Open a demo exercise from Request Help." }, 403);
+  if (isDemoOnly()) return errorJson("Open a demo exercise from Request Help.", 403);
   const limited = rateLimit(request, "login");
   if (limited) return limited;
 
@@ -36,7 +36,7 @@ export async function POST(request: Request): Promise<Response> {
     const body = await readJson(request);
     const parsed = loginSchema.safeParse(body);
     if (!parsed.success || !verifyAccessKey(parsed.data.key)) {
-      return privateJson({ error: "Invalid coordinator access key." }, 401);
+      return errorJson("Invalid coordinator access key.", 401);
     }
     return privateJson(
       { authenticated: true },
@@ -45,9 +45,9 @@ export async function POST(request: Request): Promise<Response> {
     );
   } catch (error) {
     if (error instanceof BadRequest) {
-      return privateJson({ error: error.message }, error.status);
+      return errorJson(error.message, error.status);
     }
-    return privateJson({ error: "Unable to verify coordinator session." }, 503);
+    return errorJson("Unable to verify coordinator session.", 503);
   }
 }
 

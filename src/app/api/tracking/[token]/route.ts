@@ -1,5 +1,5 @@
 import { isDemoOnly } from "@/lib/deployment";
-import { privateJson } from "@/lib/http";
+import { errorJson, privateJson } from "@/lib/http";
 import { tokenSchema } from "@/lib/incidents";
 import { incidentStore } from "@/lib/incident-store";
 import { rateLimit } from "@/lib/rate-limit";
@@ -16,12 +16,12 @@ export async function GET(
 
   const { token } = await context.params;
   if (!tokenSchema.safeParse(token).success) {
-    return privateJson({ error: "Tracking link not found." }, 404);
+    return errorJson("Tracking link not found.", 404);
   }
 
   const view = incidentStore().trackingView(token);
   if (!view || (isDemoOnly() && !view.demo)) {
-    return privateJson({ error: "Tracking link not found." }, 404);
+    return errorJson("Tracking link not found.", 404);
   }
 
   return privateJson(view, 200);

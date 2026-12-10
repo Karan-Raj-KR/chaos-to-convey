@@ -1,5 +1,5 @@
 import { isDemoOnly } from "@/lib/deployment";
-import { BadRequest, privateJson, readJson } from "@/lib/http";
+import { BadRequest, errorJson, privateJson, readJson } from "@/lib/http";
 import { incidentCreateSchema } from "@/lib/incidents";
 import { incidentStore } from "@/lib/incident-store";
 import { rateLimit } from "@/lib/rate-limit";
@@ -23,7 +23,7 @@ export async function POST(request: Request): Promise<Response> {
     }
 
     if (isDemoOnly() && !("demo" in parsed.data)) {
-      return privateJson({ error: "This server runs the synthetic exercise only." }, 403);
+      return errorJson("This server runs the synthetic exercise only.", 403);
     }
     const created = incidentStore().create(parsed.data);
     return privateJson(
@@ -37,12 +37,12 @@ export async function POST(request: Request): Promise<Response> {
     );
   } catch (error) {
     if (error instanceof BadRequest) {
-      return privateJson({ error: error.message }, error.status);
+      return errorJson(error.message, error.status);
     }
     console.error(
       "Incident intake failed",
       errorName(error),
     );
-    return privateJson({ error: "Could not save your request." }, 503);
+    return errorJson("Could not save your request.", 503);
   }
 }

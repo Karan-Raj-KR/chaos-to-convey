@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { isCoordinator } from "@/lib/coordinator-auth";
-import { BadRequest, privateJson, readJson } from "@/lib/http";
+import { BadRequest, errorJson, privateJson, readJson } from "@/lib/http";
 import { IncidentConflict, incidentStore } from "@/lib/incident-store";
 import { operatorActionSchema, referenceFor, tokenSchema, type Incident } from "@/lib/incidents";
 import { sosIntakeSchema } from "@/lib/schemas";
@@ -44,8 +44,8 @@ const actionBody = z.strictObject({
 });
 
 function failure(error: unknown) {
-  if (error instanceof BadRequest) return privateJson({ error: error.message }, error.status);
-  if (error instanceof IncidentConflict) return privateJson({ error: error.message }, 409);
+  if (error instanceof BadRequest) return errorJson(error.message, error.status);
+  if (error instanceof IncidentConflict) return errorJson(error.message, 409);
   console.error("Coordinator request failed", errorName(error));
   return privateJson(
     { error: "The console could not complete this action. Refresh and try again." },

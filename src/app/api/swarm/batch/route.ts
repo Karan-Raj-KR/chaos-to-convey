@@ -1,6 +1,6 @@
 import { isCoordinator } from "@/lib/coordinator-auth";
 import { getInitialHubRecords } from "@/lib/demo-hubs";
-import { BadRequest, privateJson, readJson } from "@/lib/http";
+import { BadRequest, errorJson, privateJson, readJson } from "@/lib/http";
 import { rateLimit } from "@/lib/rate-limit";
 import { batchSosIntakeSchema } from "@/lib/schemas";
 import { runSwarmBatch } from "@/lib/swarm";
@@ -13,8 +13,8 @@ export async function POST(request: Request): Promise<Response> {
   const demo = new URL(request.url).searchParams.get("demo") === "1";
   if (!demo) {
     return isCoordinator(request)
-      ? privateJson({ error: "Batch dispatch is a simulation. Open the coordinator console for live assignments." }, 403)
-      : privateJson({ error: "Open the batch exercise with demo=1." }, 401);
+      ? errorJson("Batch dispatch is a simulation. Open the coordinator console for live assignments.", 403)
+      : errorJson("Open the batch exercise with demo=1.", 401);
   }
 
   const limited = rateLimit(request, "swarm-batch");
@@ -30,8 +30,8 @@ export async function POST(request: Request): Promise<Response> {
     const batch = await runSwarmBatch(parsed.data.requests, { demo: true, hubs });
     return privateJson({ mode: "DEMO", ...batch });
   } catch (error) {
-    if (error instanceof BadRequest) return privateJson({ error: error.message }, error.status);
+    if (error instanceof BadRequest) return errorJson(error.message, error.status);
     console.error("Batch exercise failed", errorName(error));
-    return privateJson({ error: "Could not run the exercise. Try again." }, 503);
+    return errorJson("Could not run the exercise. Try again.", 503);
   }
 }

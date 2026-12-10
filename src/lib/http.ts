@@ -13,6 +13,11 @@ export function privateJson(body: unknown, status = 200, headers?: HeadersInit):
   return Response.json(body, { status, headers: out });
 }
 
+/** Private, uncached JSON error envelope shared by every API route. */
+export function errorJson(message: string, status: number, headers?: HeadersInit): Response {
+  return privateJson({ error: message }, status, headers);
+}
+
 const MAX_BODY_BYTES = 1024 * 1024;
 
 export async function readJson(request: Request, maxBytes = MAX_BODY_BYTES): Promise<unknown> {

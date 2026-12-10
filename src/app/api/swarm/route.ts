@@ -1,6 +1,6 @@
 import { isCoordinator } from "@/lib/coordinator-auth";
 import { demoIntake } from "@/lib/fallbacks/swarm";
-import { BadRequest, privateJson, readJson } from "@/lib/http";
+import { BadRequest, errorJson, privateJson, readJson } from "@/lib/http";
 import { incidentStore } from "@/lib/incident-store";
 import { rateLimit } from "@/lib/rate-limit";
 import { sosIntakeSchema } from "@/lib/schemas";
@@ -13,7 +13,7 @@ export const maxDuration = 60;
 export async function POST(request: Request): Promise<Response> {
   const demo = new URL(request.url).searchParams.get("demo") === "1";
   if (!demo && !isCoordinator(request)) {
-    return privateJson({ error: "Sign in to the coordinator console." }, 401);
+    return errorJson("Sign in to the coordinator console.", 401);
   }
   const limited = rateLimit(request, "swarm");
   if (limited) return limited;
@@ -28,13 +28,13 @@ export async function POST(request: Request): Promise<Response> {
       return privateJson({ error: "Invalid SOS intake", issues }, 400);
     }
     if (!demo && intake.data.multiHub) {
-      return privateJson({ error: "Multi-hub planning is available in the batch exercise." }, 400);
+      return errorJson("Multi-hub planning is available in the batch exercise.", 400);
     }
     const warehouse = demo ? chennaiWarehouse : incidentStore().warehouse();
     return privateJson(await runSwarm(intake.data, { demo, warehouse, preview: !demo }));
   } catch (error) {
-    if (error instanceof BadRequest) return privateJson({ error: error.message }, error.status);
+    if (error instanceof BadRequest) return errorJson(error.message, error.status);
     console.error("Swarm preview failed", errorName(error));
-    return privateJson({ error: "Could not assess the request. Try again." }, 503);
+    return errorJson("Could not assess the request. Try again.", 503);
   }
 }
