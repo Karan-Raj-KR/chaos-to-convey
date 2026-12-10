@@ -1,14 +1,28 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { CheckCircle2, TerminalSquare, WifiOff } from "lucide-react";
-import { decodeDispatchSms, inspectDispatchSms } from "@/lib/sms-codec";
+import { decodeDispatchSms, encodeDispatchSms, inspectDispatchSms } from "@/lib/sms-codec";
 
-const SAMPLE_PACKET =
-  "C1:DEMO-1:P1:3:1,1,2:Guindy to Velachery MRTS via Velachery Main Road:B04A";
+const SAMPLE_PACKET = encodeDispatchSms({
+  convoyId: "DEMO-1",
+  priority: "P1",
+  cargo: { insulinPacks: 1, rescueBoats: 1, foodCrates: 2 },
+  warningCodes: ["REROUTE", "WET_ROADS"],
+  route: "Guindy to Velachery MRTS via Velachery Main Road",
+});
 
 export function DriverDecoder({ initialPacket = "" }: { initialPacket?: string }) {
   const [packet, setPacket] = useState(initialPacket);
+  const [offlineCached, setOfflineCached] = useState(false);
+
+  useEffect(() => {
+    if (typeof navigator === "undefined" || !("serviceWorker" in navigator)) return;
+    navigator.serviceWorker
+      .register("/sw.js")
+      .then(() => setOfflineCached(true))
+      .catch(() => setOfflineCached(false));
+  }, []);
 
   const decoded = useMemo(() => {
     const trimmed = packet.trim();
@@ -51,7 +65,7 @@ export function DriverDecoder({ initialPacket = "" }: { initialPacket?: string }
 
         <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 font-mono text-[11px] font-semibold text-emerald-800">
           <WifiOff className="h-3.5 w-3.5" aria-hidden="true" />
-          Offline Ready
+          {offlineCached ? "Offline Cache Ready" : "Offline Ready"}
         </span>
       </div>
 

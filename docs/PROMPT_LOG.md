@@ -93,6 +93,10 @@ The user asked for an evaluator-style review of code quality, accessibility, tes
 
 Staff sessions now expire and revoke in SQLite. Public handlers use the same throttles in production and tests. Keyboard users can focus the saved receipt, and the tracker reports a failed refresh while retaining its last status. Leaving the intake form discards an unfinished audio note. Stage Demo uses fixed sample evidence.
 
+## 2026-12-10 17:30 IST · CI green fix & Hack2Skill screening upgrades
+
+Fixed the failing GitHub Actions Playwright/axe check (`scripts/check-accessibility.mjs` line 92) caused by a stale `B04A` checksum in `DriverDecoder.tsx` `SAMPLE_PACKET` by computing it directly via `encodeDispatchSms(...)`. Added `/sw.js` offline reload caching for `/driver`, `?sms=` + `sms:` mobile handoff buttons and fixed `hover:bg-emerald-800` in `IncidentDetail.tsx`, added `src/app/icon.svg` and OpenGraph/Twitter metadata in `src/app/layout.tsx`, and added the live Vercel URL (`https://chaos-to-convey-karan.vercel.app`) to `README.md`.
+
 All 50 Vitest tests passed, including a shuffled run. Backend V8 coverage measured 94.21% of lines and 77.88% of branches. Strict TypeScript, ESLint and the webpack production build passed. Two compiled coordinator processes competed for the last pack, with one successful reservation and one conflict. A separate restart test restored the tracking link, 74-character packet and stock through delivery. Configured credentials were absent from the submission files and browser assets. A local gcloud stub checked the deployment command with synthetic values.
 
 The Chromium and axe journey is wired into the repository verification workflow. This machine denied Chromium launch and the npm advisory registry was unreachable. A browser pass, assistive technology walkthrough, current advisory result and new competition score remain unverified. This run used synthetic data and mocked or unavailable external services.

@@ -66,4 +66,5 @@
 - [x] Revoke sessions on sign-out, ignore untrusted proxy headers, limit JSON streams, and discard unfinished microphone recordings.
 - [x] Verify 50 Vitest tests, type checking, lint, the production webpack build, a two-process reservation race and the restart handoff.
 - [x] Add the mobile and desktop Playwright and axe journey to CI.
+- [x] Deploy live app to Vercel (`https://chaos-to-convey-karan.vercel.app`), fix `/driver` `SAMPLE_PACKET` CRC-16 checksum for CI Playwright/axe, register `/driver` Service Worker (`/sw.js`), wire `?sms=` / `sms:` driver handoff, fix emerald hover state, and add SVG icon + OpenGraph metadata.
 - [ ] Obtain a passing Chromium CI result, a manual screen-reader walkthrough and a current npm advisory result. The local browser launch and registry access were blocked.

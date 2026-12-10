@@ -7,6 +7,18 @@ export const metadata: Metadata = {
   description:
     "Offline-first citizen-to-responder emergency flood relief and supply chain swarm for Chennai.",
   referrer: "no-referrer",
+  openGraph: {
+    title: "Chaos-to-Convoy · Chennai Flood Relief Swarm",
+    description:
+      "Multilingual flood SOS intake, 4-agent adversarial dispatch with server route vetoes and atomic SQLite stock locking, and offline 160-char driver SMS decoding.",
+    type: "website",
+  },
+  twitter: {
+    card: "summary",
+    title: "Chaos-to-Convoy · Chennai Flood Relief Swarm",
+    description:
+      "Citizen-to-responder flood relief coordination with Gemini structured triage, hard route vetoes, and offline CRC-16 driver SMS.",
+  },
 };
 
 export default function RootLayout({ children }: Readonly<{ children: ReactNode }>) {

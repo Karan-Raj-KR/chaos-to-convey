@@ -2,7 +2,7 @@
 
 Offline-first, adversarial multi-agent flood relief coordination system across **Citizen**, **Coordinator**, and **Driver** roles (Chennai as the primary exercise city).
 
-> **Quick Start (Stage Demo & Local Live):** Run `npm run build && npm run start` and open `/?demo=1` for the deterministic Stage Demo exercise, or add a `GEMINI_API_KEY` and `COORDINATOR_ACCESS_KEY` to `.env.local` for full live mode.
+> **Live Deployment:** https://chaos-to-convey-karan.vercel.app (Stage Demo: https://chaos-to-convey-karan.vercel.app/?demo=1) · **Engineering Walkthrough:** [LinkedIn Post](https://www.linkedin.com/feed/update/urn:li:activity:7536741029396422656/) · Run locally with `npm run build && npm run start` (set `GEMINI_API_KEY` + `COORDINATOR_ACCESS_KEY` in `.env.local` for live mode).
 
 **Quick Links:** [Product Requirements (`docs/PRD.md`)](docs/PRD.md) · [System Architecture (`docs/ARCHITECTURE.md`)](docs/ARCHITECTURE.md) · [Prompt & Engineering Log (`docs/PROMPT_LOG.md`)](docs/PROMPT_LOG.md)
 
@@ -162,7 +162,7 @@ The supplied Vercel and Cloud Run configurations use ephemeral storage by defaul
 - **Assumptions Made:**
   - **Operator-Verified Road Safety:** Open-Meteo supplies city-level rainfall telemetry, not street-by-street flood depth; `HazardAgent` therefore treats operator road reports (or flagged Stage Demo roads) as authoritative clearance evidence and vetoes unverified/flooded routes rather than claiming live physical passability.
   - **Manual SMS Carrier Handoff:** This MVP formats, checksums, and decodes the `<= 160`-char GSM-7 SMS packet locally so no external telecom gateway credentials are required; coordinators relay the copied SMS over any phone/radio channel.
-  - **Offline Driver Preload:** Drivers open `/driver` once while online so the client decoder bundle works afterward without mobile internet.
+  - **Offline Driver Cache (`/sw.js`):** Drivers open `/driver` once while online to cache the decoder route and static bundle via a dedicated Service Worker, allowing reloads and decoding without mobile internet. Also supports `?sms=...` prefill and `sms:` mobile app handoff directly from Coordinator.
   - **Single Relief Hub Lifecycle Allocation:** Live citizen incidents allocate one convoy per incident from the primary Chennai warehouse ledger without exposing multi-vehicle GPS telemetry.
 - **Live Gemini Quota Requirement:** Live `GEMINI` mode requires an active `GEMINI_API_KEY` with available quota; without one, assessments transparently run in `DEGRADED` (`RULES`) mode or `DEMO` mode.
 - **Single-Host SQLite Persistence:** `CONVOY_DB_PATH` requires a single shared local/mounted disk volume across serving processes.
