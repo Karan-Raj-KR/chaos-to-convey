@@ -93,7 +93,7 @@ try {
       await operator.setOffline(true);
       await sms.fill("damaged packet");
       assert.equal(await sms.getAttribute("aria-invalid"), "true");
-      await driver.getByRole("alert").waitFor();
+      await driver.getByRole("alert").filter({ hasText: "DECODE ERROR" }).waitFor();
       await sms.fill(packet);
       await driver.getByRole("heading", { name: "Readable Driver Brief" }).waitFor();
       assert.match(await driver.locator("pre").innerText(), /Velachery/);
