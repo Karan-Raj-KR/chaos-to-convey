@@ -1,7 +1,8 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { CheckCircle2, TerminalSquare, WifiOff } from "lucide-react";
+import { CheckCircle2, ExternalLink, TerminalSquare, WifiOff } from "lucide-react";
+import { buildGoogleMapsDirectionsUrl } from "@/lib/google-maps";
 import { decodeDispatchSms, inspectDispatchSms } from "@/lib/sms-codec";
 
 const SAMPLE_PACKET =
@@ -14,9 +15,11 @@ export function DriverDecoder({ initialPacket = "" }: { initialPacket?: string }
     const trimmed = packet.trim();
     if (!trimmed) return null;
     try {
+      const parsed = decodeDispatchSms(trimmed);
       return {
         ok: true as const,
-        brief: decodeDispatchSms(trimmed).brief,
+        brief: parsed.brief,
+        route: parsed.route,
         anatomy: inspectDispatchSms(trimmed),
       };
     } catch (error) {
@@ -98,9 +101,22 @@ export function DriverDecoder({ initialPacket = "" }: { initialPacket?: string }
         decoded.ok ? (
           <div className="flex flex-col gap-3">
             <div className="border border-emerald-500/60 bg-emerald-500/10 p-3">
-              <h2 className="font-mono text-[11px] font-bold uppercase tracking-wider text-emerald-300">
-                Readable Driver Brief
-              </h2>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="font-mono text-[11px] font-bold uppercase tracking-wider text-emerald-300">
+                  Readable Driver Brief
+                </h2>
+                <a
+                  href={buildGoogleMapsDirectionsUrl({
+                    destinationQuery: decoded.route,
+                  })}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 border border-emerald-400/70 bg-[#09090B] px-2 py-0.5 font-mono text-[10px] uppercase text-emerald-300 hover:border-emerald-300"
+                >
+                  <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                  GOOGLE MAPS (WHEN ONLINE)
+                </a>
+              </div>
               <pre className="mt-2 whitespace-pre-wrap font-mono text-xs leading-relaxed text-zinc-100">
                 {decoded.brief}
               </pre>

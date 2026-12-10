@@ -2,9 +2,19 @@
 
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { useState } from "react";
-import { Check, Copy, Plus, ShieldCheck, Truck } from "lucide-react";
+import { useRef, useState } from "react";
+import {
+  Camera,
+  Check,
+  Copy,
+  ExternalLink,
+  Plus,
+  ShieldCheck,
+  Trash2,
+  Truck,
+} from "lucide-react";
 import { reliefHub, supplyLabels } from "@/lib/chennai";
+import { buildGoogleMapsDirectionsUrl } from "@/lib/google-maps";
 import {
   referenceFor,
   type HoldReason,
@@ -70,6 +80,34 @@ export function IncidentDetail({
   );
   const [holdReason, setHoldReason] = useState<HoldReason>("CLEARANCE");
   const [copiedSms, setCopiedSms] = useState(false);
+  const [photoDataUrl, setPhotoDataUrl] = useState<string | undefined>(undefined);
+  const [photoName, setPhotoName] = useState<string | undefined>(undefined);
+  const [photoRouteId, setPhotoRouteId] = useState<string | undefined>(undefined);
+  const [photoError, setPhotoError] = useState<string | null>(null);
+  const photoInputRef = useRef<HTMLInputElement | null>(null);
+
+  const handlePhotoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    setPhotoError(null);
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+      setPhotoError("Only JPEG, PNG, or WebP images are supported.");
+      return;
+    }
+    if (file.size > 2 * 1024 * 1024) {
+      setPhotoError("Photo exceeds 2 MiB limit.");
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === "string") {
+        setPhotoDataUrl(reader.result);
+        setPhotoName(file.name);
+        setPhotoRouteId((prev) => prev ?? roads[0]?.id);
+      }
+    };
+    reader.readAsDataURL(file);
+  };
 
   const toggleRoadCondition = (id: string) => {
     setRoads((prev) =>
@@ -287,6 +325,81 @@ export function IncidentDetail({
             ) : null}
           </div>
 
+            {!incident.assigned ? (
+              <div className="mt-2.5 border-t border-zinc-800 pt-2.5 font-mono text-[11px]">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[10px] uppercase text-zinc-400">
+                    Hazard Photo for Gemini Vision (Optional)
+                  </span>
+                  <input
+                    ref={photoInputRef}
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    onChange={handlePhotoUpload}
+                    aria-label="Upload optional road hazard photo for Gemini Vision"
+                    className="sr-only"
+                  />
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => photoInputRef.current?.click()}
+                      className="inline-flex items-center gap-1 border border-zinc-700 bg-zinc-900 px-2 py-1 text-[10px] uppercase text-zinc-200 hover:border-zinc-500"
+                    >
+                      <Camera className="h-3 w-3" aria-hidden="true" />
+                      {photoDataUrl ? "CHANGE PHOTO" : "ATTACH PHOTO"}
+                    </button>
+                    {photoDataUrl ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setPhotoDataUrl(undefined);
+                          setPhotoName(undefined);
+                          setPhotoRouteId(undefined);
+                          if (photoInputRef.current) photoInputRef.current.value = "";
+                        }}
+                        aria-label="Remove road hazard photo"
+                        className="border border-zinc-800 p-1 text-zinc-400 hover:border-red-500/70 hover:text-red-400"
+                      >
+                        <Trash2 className="h-3 w-3" aria-hidden="true" />
+                      </button>
+                    ) : null}
+                  </div>
+                </div>
+                {photoError ? (
+                  <p role="alert" className="mt-1 text-[10px] text-red-400">
+                    {photoError}
+                  </p>
+                ) : null}
+                {photoDataUrl ? (
+                  <div className="mt-2 flex items-center gap-2 border border-zinc-800 bg-[#09090B] p-1.5">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={photoDataUrl}
+                      alt="Road hazard preview"
+                      className="h-9 w-12 border border-zinc-800 object-cover"
+                    />
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-[10px] text-zinc-200">{photoName}</p>
+                      {roads.length > 0 ? (
+                        <select
+                          aria-label="Route depicted in hazard photo"
+                          value={photoRouteId ?? roads[0]?.id ?? ""}
+                          onChange={(e) => setPhotoRouteId(e.target.value)}
+                          className="mt-1 border border-zinc-800 bg-zinc-950 px-1.5 py-0.5 text-[10px] text-zinc-200"
+                        >
+                          {roads.map((r) => (
+                            <option key={r.id} value={r.id}>
+                              Route: {r.id}
+                            </option>
+                          ))}
+                        </select>
+                      ) : null}
+                    </div>
+                  </div>
+                ) : null}
+              </div>
+            ) : null}
+
           {!incident.assigned ? (
             <button
               type="button"
@@ -296,6 +409,10 @@ export function IncidentDetail({
                   action: "assess",
                   revision: incident.revision,
                   roads,
+                  ...(photoDataUrl ? { photoDataUrl } : {}),
+                  ...(photoDataUrl && (photoRouteId ?? roads[0]?.id)
+                    ? { photoRouteId: photoRouteId ?? roads[0]?.id }
+                    : {}),
                   ...(incident.assessment
                     ? {
                         correction: {
@@ -447,14 +564,14 @@ export function IncidentDetail({
             )}
           </div>
 
-          {/* 160-Char Driver SMS Packet */}
+          {/* 160-Char Driver SMS Packet + Google Maps Handoff */}
           {smsPacket ? (
             <div className="mt-3 border border-zinc-800 bg-[#09090B] p-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="font-mono text-[10px] font-bold uppercase text-emerald-300">
                   DRIVER 160-CHAR SMS PACKET ({smsPacket.length}/160)
                 </span>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <button
                     type="button"
                     onClick={copySms}
@@ -467,6 +584,22 @@ export function IncidentDetail({
                     )}
                     {copiedSms ? "COPIED" : "COPY SMS"}
                   </button>
+                  <a
+                    href={buildGoogleMapsDirectionsUrl({
+                      origin: reliefHub.point,
+                      destinationCoords: incident.report.pin
+                        ? [incident.report.pin.lat, incident.report.pin.lng]
+                        : null,
+                      destinationQuery:
+                        incident.assessment?.triage.locality || incident.report.landmark,
+                    })}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 border border-zinc-700 bg-zinc-950 px-2 py-1 font-mono text-[10px] uppercase text-zinc-200 hover:border-zinc-500"
+                  >
+                    <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                    GOOGLE MAPS
+                  </a>
                   <Link
                     href={`/driver?sms=${encodeURIComponent(smsPacket)}`}
                     className="border border-zinc-200 bg-zinc-100 px-2 py-1 font-mono text-[10px] font-bold uppercase text-black hover:bg-white"

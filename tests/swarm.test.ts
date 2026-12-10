@@ -1,8 +1,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { POST as AUDIO_TRIAGE } from "@/app/api/audio-triage/route";
 import { POST } from "@/app/api/swarm/route";
 import { GET as GET_WAREHOUSE } from "@/app/api/warehouse/route";
 import { GET as GET_WEATHER } from "@/app/api/weather/route";
 import { demoIntake, ruleBasedTriage } from "@/lib/fallbacks/swarm";
+import { buildGoogleMapsDirectionsUrl } from "@/lib/google-maps";
 import { checkRateLimit, resetRateLimits } from "@/lib/rate-limit";
 import { fetchRoadRoute, haversineKm } from "@/lib/routing";
 import { sosIntakeSchema, warehouseInventorySchema } from "@/lib/schemas";
@@ -397,5 +399,49 @@ describe("Chaos-to-Convoy core", () => {
     expect(batch.results[0]?.result.triage.priority).toBe("P1");
     expect(batch.results[0]?.result.allocation.cargo.insulinPacks).toBe(1);
     expect(batch.results[1]?.originalIndex).toBe(0);
+  });
+
+  it("validates Gemini multimodal audio SOS requests and builds Google Maps handoff URLs", async () => {
+    const badAudio = await AUDIO_TRIAGE(new Request("http://localhost/api/audio-triage", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ audioDataUrl: "data:text/plain;base64,SGVsbG8=" }),
+    }));
+    expect(badAudio.status).toBe(400);
+
+    const validAudio = "data:audio/webm;codecs=opus;base64,GkXfo59ChoEBQveBAULygQRC84EIQoKEd2VibUKHgQRChYECGFOAZwEAAAAAAA==";
+    const noKeyRes = await AUDIO_TRIAGE(new Request("http://localhost/api/audio-triage", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ audioDataUrl: validAudio }),
+    }));
+    expect(noKeyRes.status).toBe(503);
+
+    vi.stubEnv("GEMINI_API_KEY", "test-only");
+    generateContent.mockResolvedValueOnce({
+      text: JSON.stringify({
+        transcript: "Velachery MRTS pakkam water inside house",
+        detectedLanguage: "tanglish",
+        landmarkHint: "Velachery MRTS",
+      }),
+    });
+    const okAudio = await AUDIO_TRIAGE(new Request("http://localhost/api/audio-triage", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ audioDataUrl: validAudio }),
+    }));
+    expect(okAudio.status).toBe(200);
+    expect(await okAudio.json()).toEqual({
+      transcript: "Velachery MRTS pakkam water inside house",
+      detectedLanguage: "tanglish",
+      landmarkHint: "Velachery MRTS",
+    });
+
+    const mapsUrl = buildGoogleMapsDirectionsUrl({
+      destinationQuery: "Guindy to Velachery MRTS via Velachery Main Road",
+    });
+    expect(mapsUrl).toContain("https://www.google.com/maps/dir/?");
+    expect(mapsUrl).toContain("origin=13.008%2C80.215");
+    expect(mapsUrl).toContain("destination=12.9783%2C80.2188");
   });
 });

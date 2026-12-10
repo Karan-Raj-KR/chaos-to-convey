@@ -2,7 +2,9 @@ import { z } from "zod";
 import {
   dispatchDecisionSchema,
   languageSchema,
+  photoSchema,
   prioritySchema,
+  routeIdSchema,
   routeReportSchema,
   routeVetoSchema,
   suppliesSchema,
@@ -81,6 +83,8 @@ export const operatorActionSchema = z.discriminatedUnion("action", [
     revision: z.number().int().min(0),
     roads: z.array(routeReportSchema).max(8).default([]),
     correction: triageCorrectionSchema.optional(),
+    photoDataUrl: photoSchema.optional(),
+    photoRouteId: routeIdSchema.optional(),
   }),
   z.strictObject({
     action: z.literal("hold"),
@@ -105,6 +109,7 @@ export const incidentAssessmentSchema = z.object({
   triage: triageReportSchema,
   weather: weatherSnapshotSchema,
   vetoes: z.array(routeVetoSchema),
+  photoFindings: z.string().nullable().optional(),
   allocation: z.object({
     cargo: suppliesSchema,
     shortage: suppliesSchema,

@@ -12,7 +12,7 @@ export const warehouseInventorySchema = z.strictObject({
   stock: suppliesSchema,
 });
 
-const routeIdSchema = z.string().regex(/^[A-Za-z0-9-]{1,16}$/);
+export const routeIdSchema = z.string().regex(/^[A-Za-z0-9-]{1,16}$/);
 const directionsSchema = z.string().min(1).max(80)
   .regex(/^[A-Za-z0-9][A-Za-z0-9 ,.'()&/+>!-]*$/)
   .refine((value) => value === value.trim(), "Remove trailing spaces");
@@ -26,7 +26,7 @@ export const routeReportSchema = z.strictObject({
 });
 
 const photoMaxBytes = 2 * 1024 * 1024;
-const photoSchema = z.string().max(4 * Math.ceil(photoMaxBytes / 3) + 23).refine((value) => {
+export const photoSchema = z.string().max(4 * Math.ceil(photoMaxBytes / 3) + 23).refine((value) => {
   const match = /^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/]+={0,2})$/.exec(value);
   const data = match?.[2];
   if (!data || data.length % 4 !== 0) return false;

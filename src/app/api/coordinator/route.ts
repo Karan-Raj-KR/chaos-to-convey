@@ -104,7 +104,15 @@ export async function POST(request: Request) {
     const { sosText, languageHint, landmark, pin } = reviewing.report;
     const location = landmark || (pin ? "Citizen-reported pin" : undefined);
     const assessment = await runSwarm(
-      { sosText, languageHint, routes: reviewing.roads },
+      {
+        sosText,
+        languageHint,
+        routes: reviewing.roads,
+        ...(operation.photoDataUrl ? { photoDataUrl: operation.photoDataUrl } : {}),
+        ...(operation.photoDataUrl && operation.photoRouteId
+          ? { photoRouteId: operation.photoRouteId }
+          : {}),
+      },
       {
         demo: reviewing.demo,
         city: "Chennai",

@@ -47,6 +47,7 @@ src/
 │   ├── driver/page.tsx                # Offline 160-char GSM-7 SMS decoder & 7-field inspector
 │   ├── error.tsx / layout.tsx         # Error boundary, skip-to-content a11y, metadata
 │   └── api/
+│       ├── audio-triage/route.ts      # POST Gemini multimodal voice-note transcription & language detect
 │       ├── incidents/route.ts         # POST citizen or Stage Demo SOS (saves before AI)
 │       ├── tracking/[token]/route.ts  # GET sanitized status projection (SHA-256 token lookup)
 │       ├── coordinator/route.ts       # GET/POST coordinator queue & lifecycle actions
@@ -69,7 +70,10 @@ src/
     ├── coordinator-auth.ts            # Timing-safe access key & HMAC-SHA256 session cookies
     ├── sms-codec.ts                   # <=160-char GSM-7 encoder, decoder, CRC-16 & field inspector
     ├── chennai.ts / weather.ts / routing.ts # Chennai landmarks, Open-Meteo, OSRM routing
+    ├── google-maps.ts                 # Turn-by-turn Google Maps deep-link generator
     ├── warehouse-store.ts / rate-limit.ts / schemas.ts / types.ts / fallbacks/swarm.ts
+scripts/
+└── deploy-cloudrun.sh                 # 1-command Google Cloud Run deployment (with Dockerfile)
 tests/
 ├── incidents.test.ts                  # Citizen/Coordinator/Driver lifecycle & SQLite concurrency
 └── swarm.test.ts                      # Validation, SMS codec, vetoes, vision, batch & rate limits
@@ -81,8 +85,8 @@ docs/
 
 - **Framework & Language:** Next.js `16.5.1` (App Router), React `19.3.1`, TypeScript (`strict: true`)
 - **Database & Auth:** Node built-in `node:sqlite` (WAL + `BEGIN IMMEDIATE`), HMAC-SHA256 `HttpOnly; SameSite=Strict` coordinator session cookies, SHA-256 hashed capability tokens
-- **AI & Validation:** `@google/genai`, `zod`
-- **Mapping & Telemetry:** `leaflet`, OpenStreetMap tiles, OSRM Driving API (`src/lib/routing.ts`), Open-Meteo Forecast API (`src/lib/weather.ts`)
+- **AI, Audio & Vision:** `@google/genai`, `zod` (Gemini structured JSON, inline multimodal audio SOS transcription via `/api/audio-triage`, and road hazard photo vision via `HazardAgent`)
+- **Mapping, Navigation & Cloud:** `leaflet`, OpenStreetMap tiles, OSRM Driving API (`src/lib/routing.ts`), Google Maps turn-by-turn handoff links (`src/lib/google-maps.ts`), Open-Meteo Forecast API (`src/lib/weather.ts`), and **Google Cloud Run** (`Dockerfile`, `output: "standalone"`, `scripts/deploy-cloudrun.sh`)
 - **Testing & Quality:** `vitest`, `@vitest/coverage-v8`, `eslint` (`eslint-config-next`)
 
 ## Setup & Commands
@@ -115,9 +119,9 @@ npm run start         # Production server
 
 - **`npm run lint`:** Passed (`0` errors, `0` warnings).
 - **`npm run typecheck`:** Passed (`tsc --noEmit`, `0` errors).
-- **`npm run test:coverage`:** `2` test files, **`21/21` tests passed**:
+- **`npm run test:coverage`:** `2` test files, **`22/22` tests passed**:
   - [tests/incidents.test.ts](tests/incidents.test.ts) (`5/5`): Tamil numerals & Tanglish fallback parsing, capability isolation (`demoAccess` rejected on `/api/tracking`, `tracking` rejected on `/api/coordinator`), full `RECEIVED -> WAITING -> REVIEW -> ASSIGNED -> EN_ROUTE -> DELIVERED` lifecycle, idempotent concurrent retries, cross-connection SQLite stock serialization, and stale/vetoed route rejection.
-  - [tests/swarm.test.ts](tests/swarm.test.ts) (`16/16`): Zod intake/photo magic-byte validation, GSM-7 160-char SMS round-trip & 7-field anatomy inspection, CRC-16 tamper rejection, stock math, sequential 4-agent veto overrides, severe weather holds, malformed-JSON degradation, sliding-window rate limiter (`429`), Gemini Vision `photoFindings`, batch priority arbitration (`P1 > P2`), OSRM GeoJSON conversion/fallback, and `/api/weather` error degradation.
+  - [tests/swarm.test.ts](tests/swarm.test.ts) (`17/17`): Zod intake/photo magic-byte validation, GSM-7 160-char SMS round-trip & 7-field anatomy inspection, CRC-16 tamper rejection, stock math, sequential 4-agent veto overrides, severe weather holds, malformed-JSON degradation, sliding-window rate limiter (`429`), Gemini Vision `photoFindings`, Gemini multimodal audio intake (`/api/audio-triage`), Google Maps handoff URLs, batch priority arbitration (`P1 > P2`), OSRM GeoJSON conversion/fallback, and `/api/weather` error degradation.
 - **`npm run build`:** Passed cleanly (`/`, `/coordinator`, `/driver`, `/track/[token]`, and all 8 API routes).
 - **Live HTTP Smoke Check (`next start`):** Verified security headers (`nosniff`, `DENY`, `no-referrer`), live Chennai Open-Meteo telemetry (`29.1°C`, `57% RH`), and the complete Stage Demo lifecycle from `POST /api/incidents` (`201`) -> concurrent `assign` (`200`/`200` idempotent) -> `depart` (`EN_ROUTE`) -> `deliver` (`DELIVERED`) with `74`-char SMS and `{ insulinPacks: 1 }` remaining pending.
 
