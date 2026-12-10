@@ -14,7 +14,7 @@ export default function AppError({
     <main className="mx-auto flex min-h-screen max-w-xl flex-col justify-center px-4 py-12">
       <section
         role="alert"
-        className="rounded-3xl border border-rose-200 bg-white/95 p-7 shadow-[0_20px_50px_-15px_rgba(15,23,42,0.12)] backdrop-blur-md"
+        className="rounded-2xl border border-rose-200 bg-white p-7 shadow-xs"
       >
         <div className="flex items-center gap-2.5 text-rose-700">
           <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-rose-50 text-rose-600">

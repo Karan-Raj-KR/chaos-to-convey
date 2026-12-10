@@ -176,13 +176,13 @@ export default function ReliefMap({ incident }: { incident: Incident }) {
   ]);
 
   return (
-    <figure className="overflow-hidden rounded-3xl border border-slate-200/90 bg-white/90 shadow-[0_14px_34px_-16px_rgba(15,23,42,0.12)]">
+    <figure className="overflow-hidden rounded-2xl border border-[#dce3ef] bg-white shadow-xs">
       <div
         ref={containerRef}
         aria-label="Chennai relief hub and incident location"
-        className="relative z-10 h-[310px] w-full bg-[#e9eff5] bg-[linear-gradient(to_right,rgba(148,163,184,0.22)_1px,transparent_1px),linear-gradient(to_bottom,rgba(148,163,184,0.22)_1px,transparent_1px)] bg-[size:28px_28px]"
+        className="relative z-10 h-[310px] w-full bg-[#e9eff5]"
       />
-      <figcaption className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200/80 bg-white/95 px-4 py-2.5 text-xs text-slate-600">
+      <figcaption className="flex flex-wrap items-center justify-between gap-2 border-t border-[#dce3ef] bg-white px-4 py-2.5 text-xs text-slate-600">
         <span>
           {demo
             ? "Simulated offline vector grid & flood contour bands."

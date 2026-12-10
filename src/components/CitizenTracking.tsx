@@ -118,7 +118,7 @@ export function CitizenTracking({ token }: { token: string }) {
   return (
     <section
       aria-labelledby="tracking-ref-heading"
-      className="mx-auto flex max-w-2xl flex-col gap-5 rounded-3xl border border-slate-200/90 bg-white/90 p-6 shadow-[0_20px_50px_-18px_rgba(15,23,42,0.1)] backdrop-blur-md"
+      className="mx-auto flex max-w-2xl flex-col gap-5 rounded-2xl border border-[#dce3ef] bg-white p-6 shadow-xs"
     >
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200/80 pb-4">
         <div>

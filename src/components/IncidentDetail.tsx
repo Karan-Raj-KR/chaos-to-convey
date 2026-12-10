@@ -146,7 +146,7 @@ export function IncidentDetail({
 
   return (
     <div className="flex flex-col gap-5">
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-slate-200/90 bg-white/90 p-5 shadow-[0_14px_34px_-16px_rgba(15,23,42,0.1)] backdrop-blur-md">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#dce3ef] bg-white p-5 shadow-xs">
         <div>
           <div className="flex items-center gap-2 font-mono">
             <h2 className="text-lg font-bold text-slate-900">
@@ -190,7 +190,7 @@ export function IncidentDetail({
       <ReliefMap incident={{ ...incident, roads }} />
 
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
-        <div className="rounded-3xl border border-slate-200/90 bg-white/90 p-5 shadow-[0_14px_34px_-16px_rgba(15,23,42,0.1)] backdrop-blur-md">
+        <div className="rounded-2xl border border-[#dce3ef] bg-white p-5 shadow-xs">
           <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500">
             Citizen SOS Report
           </h3>
@@ -250,7 +250,7 @@ export function IncidentDetail({
           </div>
         </div>
 
-        <div className="flex flex-col justify-between gap-4 rounded-3xl border border-slate-200/90 bg-white/90 p-5 shadow-[0_14px_34px_-16px_rgba(15,23,42,0.1)] backdrop-blur-md">
+        <div className="flex flex-col justify-between gap-4 rounded-2xl border border-[#dce3ef] bg-white p-5 shadow-xs">
           <RoadReportEditor
             roads={roads}
             assigned={incident.assigned}
@@ -302,7 +302,7 @@ export function IncidentDetail({
       </div>
 
       {incident.assessment ? (
-        <div className="rounded-3xl border border-slate-200/90 bg-white/90 p-5 shadow-[0_14px_34px_-16px_rgba(15,23,42,0.1)] backdrop-blur-md">
+        <div className="rounded-2xl border border-[#dce3ef] bg-white p-5 shadow-xs">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/80 pb-3">
             <h3 className="text-xs font-bold uppercase tracking-wider text-slate-800">
               4-Agent Decision Audit Trail ({incident.assessment.mode})

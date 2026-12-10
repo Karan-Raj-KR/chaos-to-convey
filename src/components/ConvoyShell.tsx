@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
-import { ShieldCheck } from "lucide-react";
+import { ClipboardList, LifeBuoy, Radio, Route } from "lucide-react";
 
 export function ConvoyShell({
   children,
@@ -13,69 +13,39 @@ export function ConvoyShell({
   demo?: boolean;
 }) {
   const pathname = usePathname();
-
+  const intakeHref = demo ? "/?demo=1" : "/";
   const navItems = [
-    { href: demo ? "/?demo=1" : "/", match: "/", label: "Citizen Intake" },
-    { href: "/coordinator", match: "/coordinator", label: "Coordinator" },
-    { href: "/driver", match: "/driver", label: "Driver SMS" },
+    { href: intakeHref, label: "Citizen", icon: LifeBuoy, active: pathname === "/" || pathname.startsWith("/track") },
+    { href: "/coordinator", label: "Coordinator", icon: ClipboardList, active: pathname === "/coordinator" },
+    { href: "/driver", label: "Driver SMS", icon: Radio, active: pathname === "/driver" },
   ];
 
   return (
-    <div className="min-h-screen text-slate-900">
-      <header className="sticky top-0 z-30 border-b border-slate-200/80 bg-white/80 backdrop-blur-md">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
-          <div className="flex items-center gap-3">
-            <span
-              aria-hidden="true"
-              className="convoy-orb inline-flex h-9 w-9 items-center justify-center rounded-full text-white"
-            >
-              <ShieldCheck className="h-4.5 w-4.5 drop-shadow-xs" />
-            </span>
-            <div>
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="text-sm font-bold tracking-tight text-slate-900 sm:text-base">
-                  Chaos-to-Convoy
-                </span>
-                <span className="rounded-full border border-indigo-200/80 bg-indigo-50/70 px-2.5 py-0.5 font-mono text-[11px] font-medium text-indigo-800">
-                  Chennai · MAA-RELIEF
-                </span>
-                {demo ? (
-                  <span className="rounded-full border border-amber-300 bg-amber-50 px-2.5 py-0.5 font-mono text-[11px] font-semibold text-amber-800">
-                    Stage Demo
-                  </span>
-                ) : null}
-              </div>
-            </div>
-          </div>
+    <div className="convoy-shell">
+      <header className="convoy-header">
+        <Link href={intakeHref} className="convoy-brand">
+          <span className="convoy-mark">
+            <Route size={20} aria-hidden="true" />
+          </span>
+          <span>
+            <strong>Chaos-to-Convoy</strong>
+            <small>Chennai flood relief</small>
+          </span>
+        </Link>
 
-          <nav
-            aria-label="Primary role navigation"
-            className="flex items-center gap-1 rounded-full border border-slate-200/90 bg-slate-100/80 p-1 shadow-inner"
-          >
-            {navItems.map((item) => {
-              const active =
-                item.match === "/"
-                  ? pathname === "/" || pathname.startsWith("/track")
-                  : pathname.startsWith(item.match);
-              return (
-                <Link
-                  key={item.match}
-                  href={item.href}
-                  className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition-all focus-visible:outline-2 focus-visible:outline-slate-900 ${
-                    active
-                      ? "bg-slate-900 text-white shadow-sm"
-                      : "text-slate-600 hover:bg-white/70 hover:text-slate-900"
-                  }`}
-                >
-                  {item.label}
-                </Link>
-              );
-            })}
-          </nav>
-        </div>
+        {demo ? <span className="convoy-demo">Stage Demo</span> : null}
+
+        <nav aria-label="Primary role navigation" className="convoy-nav">
+          {navItems.map(({ href, label, icon: Icon, active }) => (
+            <Link key={label} href={href} aria-current={active ? "page" : undefined}>
+              <Icon size={16} aria-hidden="true" />
+              {label}
+            </Link>
+          ))}
+        </nav>
       </header>
 
-      <main id="main-content" className="mx-auto max-w-7xl px-4 py-6 sm:px-6">
+      <main id="main-content" className="convoy-main">
         {children}
       </main>
     </div>

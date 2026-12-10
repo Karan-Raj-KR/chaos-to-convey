@@ -2,20 +2,19 @@
 
 :root {
   color-scheme: light;
-  --surface-canvas: #f3f6fb;
-  --surface-ink: #0f172a;
-  --surface-muted: #475569;
-  --accent-focus: #6366f1;
+  --surface-canvas: #eef2f7;
+  --surface-ink: #162239;
+  --surface-muted: #485773;
+  --accent-focus: #473daf;
+  --convoy-accent: #473daf;
+  --convoy-line: #dce3ef;
+  --convoy-shadow: 0 1px 2px rgb(22 34 57 / 5%), 0 8px 20px -14px rgb(22 34 57 / 12%);
 }
 
 body {
   margin: 0;
   min-width: 0;
-  background:
-    radial-gradient(960px 520px at 8% -4%, rgba(167, 139, 250, 0.16), transparent 58%),
-    radial-gradient(920px 520px at 92% 4%, rgba(56, 189, 248, 0.16), transparent 58%),
-    radial-gradient(840px 520px at 52% 100%, rgba(16, 185, 129, 0.11), transparent 60%),
-    var(--surface-canvas);
+  background: var(--surface-canvas);
   color: var(--surface-ink);
   font-family: system-ui, -apple-system, "Segoe UI", "Noto Sans Tamil", sans-serif;
 }
@@ -47,19 +46,137 @@ button:disabled {
   cursor: not-allowed;
 }
 
-/* Luminous spatial orb accent */
-.convoy-orb {
-  background: conic-gradient(
-    from 140deg at 50% 50%,
-    #818cf8 0deg,
-    #38bdf8 95deg,
-    #34d399 195deg,
-    #f472b6 290deg,
-    #818cf8 360deg
-  );
-  box-shadow:
-    inset 0 2px 8px rgba(255, 255, 255, 0.72),
-    0 8px 22px -6px rgba(99, 102, 241, 0.45);
+.convoy-shell {
+  padding: 20px clamp(14px, 4.2vw, 64px) 44px;
+}
+
+.convoy-header {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  max-width: 1250px;
+  min-height: 68px;
+  margin-inline: auto;
+  padding: 10px 14px 10px 15px;
+  border: 1px solid var(--convoy-line);
+  border-radius: 18px;
+  background: #fff;
+  box-shadow: var(--convoy-shadow);
+}
+
+.convoy-brand {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 11px;
+  color: var(--surface-ink);
+}
+
+.convoy-brand strong,
+.convoy-brand small {
+  display: block;
+}
+
+.convoy-brand strong {
+  font-size: 15px;
+  letter-spacing: -0.025em;
+}
+
+.convoy-brand small {
+  color: var(--surface-muted);
+  font-size: 12px;
+}
+
+.convoy-mark {
+  display: grid;
+  width: 40px;
+  height: 40px;
+  place-items: center;
+  border-radius: 12px;
+  background: var(--convoy-accent);
+  color: #fff;
+}
+
+.convoy-demo {
+  padding: 4px 8px;
+  border-radius: 7px;
+  background: #fff1d9;
+  color: #75461c;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.convoy-nav {
+  display: flex;
+  gap: 3px;
+  margin-inline-start: auto;
+  padding: 4px;
+  border: 1px solid var(--convoy-line);
+  border-radius: 15px;
+  background: #eef2f8;
+}
+
+.convoy-nav a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 38px;
+  padding-inline: 13px;
+  border-radius: 11px;
+  color: var(--surface-muted);
+  font-size: 13px;
+  font-weight: 650;
+  white-space: nowrap;
+  transition: background-color 160ms, color 160ms;
+}
+
+.convoy-nav a:hover {
+  background: #fff;
+  color: var(--surface-ink);
+}
+
+.convoy-nav a[aria-current="page"] {
+  background: #24254a;
+  color: #fff;
+}
+
+.convoy-main {
+  max-width: 1250px;
+  margin: 32px auto 0;
+}
+
+@media (max-width: 630px) {
+  .convoy-shell {
+    padding-top: 12px;
+  }
+
+  .convoy-header {
+    flex-wrap: wrap;
+    gap: 10px;
+    padding: 10px;
+    border-radius: 19px;
+  }
+
+  .convoy-demo {
+    margin-inline-start: auto;
+  }
+
+  .convoy-nav {
+    flex: 1 1 100%;
+  }
+
+  .convoy-nav a {
+    flex: 1 1 auto;
+    min-height: 44px;
+    padding-inline: 6px;
+    font-size: 12px;
+  }
+
+  .convoy-main {
+    margin-top: 24px;
+  }
 }
 
 /* Crisp daylight cartographic filter for Leaflet OpenStreetMap tiles */

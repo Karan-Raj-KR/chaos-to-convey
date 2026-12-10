@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { CloudRain, KeyRound, LogOut, Play, RefreshCw, Wind } from "lucide-react";
+import { CloudRain, KeyRound, LogOut, Play, RefreshCw, ShieldCheck, Wind } from "lucide-react";
 import type { Incident, IncidentStatus, OperatorAction } from "@/lib/incidents";
 import type { WarehouseInventory, WeatherSnapshot } from "@/lib/types";
 import { IncidentDetail } from "./IncidentDetail";
@@ -167,35 +167,40 @@ export function Coordinator({ exercise }: { exercise?: string }) {
       <div className="mx-auto grid max-w-4xl grid-cols-1 gap-5 md:grid-cols-2">
         <section
           aria-labelledby="coord-demo-heading"
-          className="flex flex-col justify-between gap-4 rounded-3xl border border-indigo-200/90 bg-gradient-to-br from-indigo-50/90 via-white to-sky-50/80 p-7 shadow-[0_20px_50px_-18px_rgba(79,70,229,0.2)] backdrop-blur-md"
+          className="flex flex-col justify-between gap-5 rounded-2xl border border-[#dce3ef] bg-white p-6 shadow-xs"
         >
           <div>
             <div className="flex items-center gap-3">
-              <span className="convoy-orb inline-flex h-10 w-10 shrink-0 rounded-full" aria-hidden="true" />
+              <span
+                className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#473daf] text-white"
+                aria-hidden="true"
+              >
+                <ShieldCheck className="h-5 w-5" />
+              </span>
               <div>
-                <p className="font-mono text-[10px] font-bold uppercase tracking-wider text-indigo-700">
-                  No Access Key Needed · 1-Click Walkthrough
-                </p>
                 <h1 id="coord-demo-heading" className="text-lg font-bold tracking-tight text-slate-900">
                   Stage Demo Swarm Console
                 </h1>
+                <p className="font-mono text-[11px] font-medium text-[#473daf]">
+                  No access key required
+                </p>
               </div>
             </div>
             <p className="mt-3 text-xs leading-relaxed text-slate-600">
-              Launch an isolated Chennai Velachery flood exercise right now. Inspect live
+              Launch an isolated Chennai Velachery flood exercise. Inspect live
               triage, road veto enforcement, partial stock reservation, the Chennai map, and
               the 160-char offline driver SMS packet.
             </p>
             <div className="mt-4 grid grid-cols-3 gap-2 font-mono text-[11px]">
-              <div className="rounded-2xl border border-white bg-white/80 p-2.5 text-center shadow-2xs">
+              <div className="rounded-xl border border-[#dce3ef] bg-[#f8faff] p-2.5 text-center">
                 <span className="block text-[10px] text-slate-500">Intake</span>
                 <strong className="text-slate-900">Tamil SOS</strong>
               </div>
-              <div className="rounded-2xl border border-white bg-white/80 p-2.5 text-center shadow-2xs">
+              <div className="rounded-xl border border-[#dce3ef] bg-[#f8faff] p-2.5 text-center">
                 <span className="block text-[10px] text-slate-500">Swarm</span>
-                <strong className="text-indigo-700">4 Agents</strong>
+                <strong className="text-[#473daf]">4 Agents</strong>
               </div>
-              <div className="rounded-2xl border border-white bg-white/80 p-2.5 text-center shadow-2xs">
+              <div className="rounded-xl border border-[#dce3ef] bg-[#f8faff] p-2.5 text-center">
                 <span className="block text-[10px] text-slate-500">Offline</span>
                 <strong className="text-emerald-700">CRC SMS</strong>
               </div>
@@ -206,7 +211,7 @@ export function Coordinator({ exercise }: { exercise?: string }) {
             type="button"
             disabled={busy}
             onClick={() => void handleLaunchDemoConsole()}
-            className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-indigo-600 px-5 py-3 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-indigo-700 disabled:opacity-50"
+            className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#473daf] px-5 py-3 text-xs font-semibold text-white transition-colors hover:bg-[#382f92] disabled:opacity-50"
           >
             <Play className="h-4 w-4 fill-white" aria-hidden="true" />
             {busy ? "Creating Isolated Exercise..." : "Launch Stage Demo Console"}
@@ -215,11 +220,11 @@ export function Coordinator({ exercise }: { exercise?: string }) {
 
         <section
           aria-labelledby="coord-login-heading"
-          className="flex flex-col justify-between rounded-3xl border border-slate-200/90 bg-white/90 p-7 shadow-[0_20px_50px_-18px_rgba(15,23,42,0.1)] backdrop-blur-md"
+          className="flex flex-col justify-between rounded-2xl border border-[#dce3ef] bg-white p-6 shadow-xs"
         >
           <div>
             <div className="flex items-center gap-2.5">
-              <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-slate-900 text-white">
+              <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-[#24254a] text-white">
                 <KeyRound className="h-4 w-4" aria-hidden="true" />
               </span>
               <h2 id="coord-login-heading" className="text-base font-bold tracking-tight text-slate-900">
@@ -238,7 +243,7 @@ export function Coordinator({ exercise }: { exercise?: string }) {
               value={accessKey}
               onChange={(e) => setAccessKey(e.target.value)}
               placeholder="Coordinator access key"
-              className="rounded-xl border border-slate-200 bg-slate-50/80 px-3.5 py-2.5 font-mono text-xs text-slate-900 placeholder:text-slate-400 focus:border-slate-400 focus:bg-white focus:outline-none"
+              className="rounded-xl border border-[#dce3ef] bg-[#f8faff] px-3.5 py-2.5 font-mono text-xs text-slate-900 placeholder:text-slate-400 focus:border-[#473daf] focus:bg-white focus:outline-none"
             />
             {error ? (
               <p role="alert" className="text-xs font-medium text-rose-700">
@@ -248,7 +253,7 @@ export function Coordinator({ exercise }: { exercise?: string }) {
             <button
               type="submit"
               disabled={busy || !accessKey.trim()}
-              className="rounded-full bg-slate-900 px-4 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-slate-800 disabled:opacity-50"
+              className="rounded-xl bg-[#24254a] px-4 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-slate-800 disabled:opacity-50"
             >
               {busy ? "Verifying..." : "Unlock Live Console"}
             </button>
@@ -260,7 +265,7 @@ export function Coordinator({ exercise }: { exercise?: string }) {
 
   return (
     <div className="flex flex-col gap-5">
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-slate-200/90 bg-white/85 px-5 py-3.5 shadow-[0_12px_30px_-15px_rgba(15,23,42,0.1)] backdrop-blur-md">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#dce3ef] bg-white px-5 py-3.5 shadow-xs">
         <div className="flex flex-wrap items-center gap-2.5">
           <h1 className="text-sm font-bold tracking-tight text-slate-900 sm:text-base">
             {exercise ? "Scoped Stage Exercise" : "Chennai Coordinator Console"}
@@ -333,7 +338,7 @@ export function Coordinator({ exercise }: { exercise?: string }) {
         {/* Left: Incident Queue */}
         <aside
           aria-label="Incident queue"
-          className="flex flex-col gap-2.5 rounded-3xl border border-slate-200/90 bg-white/85 p-4 shadow-[0_14px_34px_-16px_rgba(15,23,42,0.1)] backdrop-blur-md"
+          className="flex flex-col gap-2.5 rounded-2xl border border-[#dce3ef] bg-white p-4 shadow-xs"
         >
           <h2 className="px-1 text-xs font-bold uppercase tracking-wider text-slate-500">
             Incident Queue ({queue.length})
