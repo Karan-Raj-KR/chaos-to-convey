@@ -184,6 +184,19 @@ describe("Chaos-to-Convoy core", () => {
     expect(result.vetoes).toHaveLength(2);
     expect(result.vetoes.find(({ routeId }) => routeId === "alternate")?.reason).toContain("Severe Chennai weather");
     expect(result.decision).toMatchObject({ status: "HOLD", smsPacket: null });
+    expect(result.holdReason).toBe("WEATHER");
+  });
+
+  it("distinguishes unavailable supplies from an unparsed request", async () => {
+    const noInsulin = { ...chennaiWarehouse, stock: { insulinPacks: 0, rescueBoats: 1, foodCrates: 1 } };
+    const unavailable = await runSwarm({
+      sosText: "Velachery need 1 insulin pack",
+      routes: demoIntake.routes,
+    }, { demo: true, warehouse: noInsulin });
+    expect(unavailable).toMatchObject({ holdReason: "SUPPLIES", decision: { status: "HOLD", smsPacket: null } });
+
+    const needsReview = await runSwarm({ sosText: "Velachery please help", routes: demoIntake.routes }, { demo: true });
+    expect(needsReview).toMatchObject({ holdReason: "REVIEW", decision: { status: "HOLD", smsPacket: null } });
   });
 
   it("labels rule-based fallback after upstream timeouts and keeps the route veto", async () => {

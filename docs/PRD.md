@@ -9,6 +9,7 @@ Chennai is the first exercise city. A flood report starts with a citizen who nee
 - Open a mobile-friendly Request Help form. Write in Tamil, English, or Tanglish and provide a landmark, map pin, or both.
 - Receive a reference and private tracking link after the report is saved. Staff assessment runs independently.
 - Follow received, under review, awaiting clearance or supplies, assigned, on the way, and delivered states. If a load is partial, track what is assigned and what remains pending.
+- When an assessment blocks dispatch, show whether road clearance, supplies, severe weather, or further review is needed.
 - Only departure confirmation changes the status to on the way. Delivery records the assigned load and preserves any unmet need.
 
 ## Coordinator

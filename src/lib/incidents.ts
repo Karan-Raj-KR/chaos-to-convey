@@ -110,6 +110,7 @@ export const incidentAssessmentSchema = z.object({
   weather: weatherSnapshotSchema,
   vetoes: z.array(routeVetoSchema),
   photoFindings: z.string().nullable().optional(),
+  holdReason: holdReasonSchema.nullable().optional(),
   allocation: z.object({
     cargo: suppliesSchema,
     shortage: suppliesSchema,

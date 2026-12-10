@@ -3,7 +3,7 @@ import { GoogleGenAI, type Part } from "@google/genai/node";
 import { z } from "zod";
 import { initialStock, reliefHub } from "./chennai";
 import { demoWeather, ruleBasedTriage } from "./fallbacks/swarm";
-import type { TriageCorrection } from "./incidents";
+import type { HoldReason, TriageCorrection } from "./incidents";
 import { haversineKm } from "./routing";
 import {
   assessmentDecisionSchema,
@@ -376,13 +376,19 @@ export async function runSwarm(intake: SosIntake, options: RunSwarmOptions = {})
       .join(" "),
   });
 
-  const holdReason = !triage.locality
-    ? "Incident location needs confirmation."
+  const severeWeather = weather.source !== "UNAVAILABLE" && severeWeatherCodes.has(weather.weather_code);
+  const hold: { code: HoldReason; message: string } | undefined = !triage.locality
+    ? { code: "REVIEW", message: "Incident location needs confirmation." }
     : !eligible.length
-      ? "Every proposed route was vetoed or no route was supplied."
+      ? severeWeather && routes.some(({ condition }) => condition === "CLEAR")
+        ? { code: "WEATHER", message: "Severe weather blocks the currently reported routes." }
+        : { code: "CLEARANCE", message: "Every proposed route was vetoed or no route was supplied." }
       : !availableCargo
-        ? "No requested cargo is available."
+        ? shortage
+          ? { code: "SUPPLIES", message: "No requested cargo is available." }
+          : { code: "REVIEW", message: "The requested cargo needs confirmation." }
         : undefined;
+  const holdReason = hold?.message;
   const dispatchAdvice = await ask(
     "DispatchAgent",
     dispatchAdviceSchema,
@@ -445,6 +451,7 @@ export async function runSwarm(intake: SosIntake, options: RunSwarmOptions = {})
     failoverFrom: failoverFrom ?? null,
     originCoords: selectedCoords ?? null,
     photoFindings: modelHazard?.photoFindings ?? null,
+    holdReason: route ? null : hold?.code ?? "REVIEW",
     decision: options.preview ? assessmentDecisionSchema.parse(decision) : dispatchDecisionSchema.parse(decision),
   } as const;
 }

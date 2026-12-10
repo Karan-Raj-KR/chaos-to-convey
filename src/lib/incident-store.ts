@@ -385,13 +385,14 @@ export function createIncidentStore(dbPath: string): IncidentStore {
         }
         const validated = incidentAssessmentSchema.parse(assessment);
         validated.decision.smsPacket = null;
+        const hold = validated.decision.status === "HOLD" ? validated.holdReason ?? "REVIEW" : null;
         const now = new Date().toISOString();
 
         db.prepare(
           `UPDATE incidents
-           SET status = 'REVIEW', hold = NULL, assessment_json = ?, revision = ?, updated = ?
+           SET status = ?, hold = ?, assessment_json = ?, revision = ?, updated = ?
            WHERE id = ?`,
-        ).run(JSON.stringify(validated), row.revision + 1, now, id);
+        ).run(hold ? "WAITING" : "REVIEW", hold, JSON.stringify(validated), row.revision + 1, now, id);
 
         return mapIncident(getRow(id)!);
       });

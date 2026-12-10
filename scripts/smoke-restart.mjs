@@ -38,8 +38,22 @@ async function prepare(fixture) {
   const receipt = await request("incidents", { body: { demo: true } });
   assert.equal((await track(receipt.tracking)).status, "RECEIVED");
   const { queue: [entry] } = await request("coordinator", { exercise: receipt.demoAccess });
+  const { incident: blocked } = await act(receipt, entry.id, {
+    action: "assess", revision: 0,
+    roads: [{ id: "underpass", directions: "Velachery MRTS underpass", condition: "FLOODED" }],
+  });
+  assert.equal(blocked.assessment.decision.status, "HOLD");
+  assert.equal(blocked.assessment.decision.smsPacket, null);
+  const waiting = await track(receipt.tracking);
+  assert.equal(waiting.status, "WAITING");
+  assert.equal(waiting.hold, "CLEARANCE");
+
   const { incident: reviewed } = await act(receipt, entry.id, {
-    action: "assess", revision: 0, roads: [],
+    action: "assess", revision: blocked.revision,
+    roads: [
+      { id: "underpass", directions: "Velachery MRTS underpass", condition: "FLOODED" },
+      { id: "alternate", directions: "Guindy to Velachery MRTS via Velachery Main Road", condition: "CLEAR" },
+    ],
   });
   assert.equal(reviewed.assessment.decision.routeId, "alternate");
   assert.ok(reviewed.assessment.vetoes.some(({ routeId }) => routeId === "underpass"));
@@ -53,7 +67,7 @@ async function prepare(fixture) {
   assert.deepEqual(replay, confirmed);
   assert.equal(confirmed.warehouse.stock.insulinPacks, 0);
   writeFileSync(fixture, JSON.stringify({ receipt, id: entry.id, packet, stock: confirmed.warehouse.stock }), { mode: 0o600 });
-  console.log(`Before restart: alternate selected, proposal withheld, ${packet.length}-character packet confirmed once.`);
+  console.log(`Before restart: clearance hold shown, alternate selected, proposal withheld, ${packet.length}-character packet confirmed once.`);
 }
 
 async function reopen(fixture) {

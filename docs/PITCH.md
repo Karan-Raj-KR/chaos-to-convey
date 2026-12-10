@@ -24,3 +24,7 @@ Give one person who has never used the app the role goals below and the demo URL
 - Ask the citizen whether help has departed before and after you confirm departure. After delivery, ask which item is still pending.
 
 Record the build or commit, device and browser, total time, whether help was needed, where each person got stuck, and what they understood. Test coverage and the automated restart smoke do not count as an independent walkthrough.
+
+## Reproduce the blocked-road and restart checks
+
+After the production build, run `node scripts/smoke-restart.mjs`. It first assesses the flooded underpass alone and verifies the citizen's clearance hold. It then assesses a cleared alternate, confirms the reservation, and uses a fresh Node process to reopen the same tracking link and finish the delivery. The script uses an isolated SQLite file and synthetic reports.

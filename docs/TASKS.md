@@ -54,3 +54,5 @@
 - [x] Replace the Bengaluru pitch with the Chennai three-role walkthrough and an independent reviewer script.
 - [x] Redesign frontend UI to a daylight frosted-glass spatial layout (`WeatherSwim`-inspired pill nav, daylight OSM map + flood hazard contour rings, crisp slate/emerald/amber/rose contrast across Citizen, Coordinator, Tracking, and Driver views).
 - [ ] Record an unbriefed participant's two-device walkthrough and offline phone handoff. Browser access was unavailable in this session.
+
+- [x] Publish automated hold reasons to citizen tracking. Verify a blocked-road hold, alternate, and restart in the compiled app, with 29 passing tests.

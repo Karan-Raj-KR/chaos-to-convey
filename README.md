@@ -62,7 +62,7 @@ src/
 │       ├── coordinator/session/       # POST/DELETE HMAC-signed HttpOnly session cookie
 │       ├── swarm/route.ts             # POST single-incident 4-agent swarm assessment
 │       ├── swarm/batch/route.ts       # POST priority-arbitrated multi-SOS batch assessment
-│       ├── warehouse/route.ts         # GET/POST Chennai hub stock ledger
+│       ├── warehouse/route.ts         # GET authoritative Chennai warehouse balance
 │       └── weather/route.ts           # GET live Open-Meteo Chennai telemetry
 ├── components/
 │   ├── CitizenIntake.tsx              # Tamil/English/Tanglish SOS form + Stage Demo launch
@@ -70,7 +70,7 @@ src/
 │   ├── CitizenTracking.tsx            # Plain-language timeline + assigned vs pending cargo
 │   ├── Coordinator.tsx / IncidentDetail.tsx # Queue, triage overrides, dispatch/hold
 │   ├── RoadReportEditor.tsx           # Candidate road editor & Gemini Vision photo upload
-│   ├── ReliefMap.tsx                  # Client-only Leaflet OSM dark map + OSRM polylines
+│   ├── ReliefMap.tsx                  # Leaflet location reference and demo road schematic
 │   ├── DriverDecoder.tsx              # Zero-internet SMS brief & CRC-16 field anatomy
 │   └── ConvoyShell.tsx / CargoList.tsx / client-request.ts
 └── lib/
@@ -86,7 +86,7 @@ scripts/
 tests/
 ├── incidents.test.ts                  # Citizen/Coordinator/Driver lifecycle & SQLite concurrency
 ├── swarm.test.ts                      # Validation, SMS codec, vetoes, vision, batch & rate limits
-└── api-coverage.test.ts               # Auth session, warehouse, multiHub swarm, batch & error paths
+└── api-coverage.test.ts               # Auth, warehouse, read-only previews, batch simulation
 docs/
 ├── PRD.md / ARCHITECTURE.md / PROMPT_LOG.md / TASKS.md / PITCH.md
 ```
@@ -96,7 +96,7 @@ docs/
 - **Framework & Language:** Next.js `16.5.1` (App Router), React `19.3.1`, TypeScript (`strict: true`)
 - **Database & Auth:** Node built-in `node:sqlite` (WAL + `BEGIN IMMEDIATE`), HMAC-SHA256 `HttpOnly; SameSite=Strict` coordinator session cookies, SHA-256 hashed capability tokens
 - **AI, Audio & Vision:** `@google/genai`, `zod` (Gemini structured JSON, inline multimodal audio SOS transcription via `/api/audio-triage`, and road hazard photo vision via `HazardAgent`)
-- **Mapping, Navigation & Cloud:** `leaflet`, OpenStreetMap tiles, OSRM Driving API (`src/lib/routing.ts`), Open-Meteo Forecast API (`src/lib/weather.ts`), and **Google Cloud Run** (`Dockerfile`, `output: "standalone"`, `scripts/deploy-cloudrun.sh`)
+- **Mapping, Navigation & Cloud:** `leaflet`, OpenStreetMap tiles, Open-Meteo Forecast API (`src/lib/weather.ts`), and **Google Cloud Run** (`Dockerfile`, `output: "standalone"`, `scripts/deploy-cloudrun.sh`)
 - **Testing & Quality:** `vitest`, `@vitest/coverage-v8`, `eslint` (`eslint-config-next`)
 
 ## Setup & Commands
@@ -129,7 +129,7 @@ node scripts/smoke-restart.mjs # Check the built app across a process restart
 ## Verification
 
 - `npx vitest run` checks stale and competing assignments, shared warehouse reads, the read-only preview and demo-only batch route, and the confirmed SMS handoff.
-- After a production build, `node scripts/smoke-restart.mjs` uses compiled route handlers in two separate Node processes. It restores the same tracking link, driver packet, and stock from an isolated SQLite file after restart, then records departure and delivery.
+- After a production build, `node scripts/smoke-restart.mjs` uses compiled route handlers in two separate Node processes. It verifies the citizen sees a clearance hold when all roads are blocked, then restores the same tracking link, driver packet, and stock from an isolated SQLite file after restart, then records departure and delivery.
 - The [Chennai pitch and independent reviewer check](docs/PITCH.md) describes the two-device test and what to record.
 
 ## Where to run the app
@@ -167,7 +167,7 @@ Reuse `convoy-data` after stopping or replacing the container. Keep the database
 
 ## Demo Walkthrough (`/?demo=1`)
 
-1. Open `http://localhost:3000/?demo=1` and click **Request Help (Launch Stage Demo)** to create an isolated Velachery Tamil SOS (`CNV-XXXXXX`).
-2. Open the **Private Status Tracker** (`/track/[token]`) in one tab and **Open Coordinator Exercise** (`/coordinator?exercise=...`) in a second tab.
+1. Open `http://localhost:3000/?demo=1` and click **Send demo request** to create an isolated Velachery Tamil SOS (`CNV-XXXXXX`).
+2. Open the **Open status tracker** (`/track/[token]`) in one tab and **Open coordinator exercise** (`/coordinator?exercise=...`) in a second tab.
 3. In Coordinator, click **Run 4-Agent Assessment** (`underpass` is vetoed, `alternate` is cleared with partial cargo and `1` insulin pack short), click **Confirm Dispatch & Reserve Stock**, copy the confirmed SMS, and decode it offline at `/driver`.
 4. Click **Confirm Departure** and **Record Delivery** in Coordinator and watch Citizen status advance to **On the Way** and **Delivered** while preserving the `1 Insulin pack` still pending.
