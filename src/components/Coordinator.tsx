@@ -35,9 +35,10 @@ export function Coordinator({ exercise }: { exercise?: string }) {
   );
 
   const loadWeather = useCallback(async () => {
+    if (exercise) return;
     const res = await requestData<WeatherSnapshot>("/api/weather?city=chennai");
     if (res.ok) setWeather(res.data);
-  }, []);
+  }, [exercise]);
 
   const loadQueue = useCallback(async () => {
     const res = await requestData<{
@@ -165,15 +166,17 @@ export function Coordinator({ exercise }: { exercise?: string }) {
     return (
       <section
         aria-labelledby="coord-login-heading"
-        className="mx-auto max-w-md border border-zinc-800 bg-zinc-950 p-6"
+        className="mx-auto max-w-md rounded-3xl border border-slate-200/90 bg-white/90 p-7 shadow-[0_20px_50px_-18px_rgba(15,23,42,0.12)] backdrop-blur-md"
       >
-        <div className="flex items-center gap-2">
-          <KeyRound className="h-4 w-4 text-zinc-200" aria-hidden="true" />
-          <h1 id="coord-login-heading" className="font-mono text-sm font-bold uppercase text-white">
+        <div className="flex items-center gap-2.5">
+          <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-slate-900 text-white">
+            <KeyRound className="h-4 w-4" aria-hidden="true" />
+          </span>
+          <h1 id="coord-login-heading" className="text-base font-bold tracking-tight text-slate-900">
             Coordinator Sign-In
           </h1>
         </div>
-        <p className="mt-2 text-xs text-zinc-300">
+        <p className="mt-3 text-xs leading-relaxed text-slate-600">
           Enter the server-configured `COORDINATOR_ACCESS_KEY` to access live Chennai
           citizen reports and reserve Guindy relief hub stock.
         </p>
@@ -184,34 +187,34 @@ export function Coordinator({ exercise }: { exercise?: string }) {
             value={accessKey}
             onChange={(e) => setAccessKey(e.target.value)}
             placeholder="Coordinator access key"
-            className="border border-zinc-800 bg-[#09090B] px-3 py-2 font-mono text-xs text-white focus:border-zinc-400 focus:outline-none"
+            className="rounded-xl border border-slate-200 bg-slate-50/80 px-3.5 py-2.5 font-mono text-xs text-slate-900 placeholder:text-slate-400 focus:border-slate-400 focus:bg-white focus:outline-none"
           />
           {error ? (
-            <p role="alert" className="font-mono text-xs text-red-400">
+            <p role="alert" className="text-xs font-medium text-rose-700">
               {error}
             </p>
           ) : null}
           <button
             type="submit"
             disabled={busy || !accessKey.trim()}
-            className="border border-zinc-100 bg-zinc-100 px-3 py-2 font-mono text-xs font-bold uppercase text-black hover:bg-white disabled:opacity-50"
+            className="rounded-full bg-slate-900 px-4 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-slate-800 disabled:opacity-50"
           >
-            {busy ? "VERIFYING..." : "UNLOCK CONSOLE"}
+            {busy ? "Verifying..." : "Unlock Console"}
           </button>
         </form>
 
-        <div className="mt-4 border-t border-zinc-800 pt-4">
-          <p className="font-mono text-[10px] uppercase text-zinc-400">
-            NO ACCESS KEY? TRY ISOLATED STAGE EXERCISE
+        <div className="mt-5 border-t border-slate-200/80 pt-4">
+          <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+            No access key? Try isolated stage exercise
           </p>
           <button
             type="button"
             disabled={busy}
             onClick={() => void handleLaunchDemoConsole()}
-            className="mt-2 inline-flex w-full items-center justify-center gap-1.5 border border-amber-500/70 bg-amber-500/10 px-3 py-2 font-mono text-xs font-semibold uppercase text-amber-300 hover:bg-amber-500/20 disabled:opacity-50"
+            className="mt-2.5 inline-flex w-full items-center justify-center gap-1.5 rounded-full border border-amber-300 bg-amber-50 px-4 py-2.5 text-xs font-semibold text-amber-900 transition-colors hover:bg-amber-100 disabled:opacity-50"
           >
-            <Play className="h-3.5 w-3.5" aria-hidden="true" />
-            LAUNCH ISOLATED STAGE DEMO CONSOLE
+            <Play className="h-3.5 w-3.5 fill-amber-600 text-amber-700" aria-hidden="true" />
+            Launch Isolated Stage Demo Console
           </button>
         </div>
       </section>
@@ -219,32 +222,37 @@ export function Coordinator({ exercise }: { exercise?: string }) {
   }
 
   return (
-    <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center justify-between gap-2 border border-zinc-800 bg-zinc-950 px-3 py-2 font-mono text-[11px]">
-        <div className="flex flex-wrap items-center gap-2">
-          <h1 className="font-bold uppercase text-white">
+    <div className="flex flex-col gap-5">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-slate-200/90 bg-white/85 px-5 py-3.5 shadow-[0_12px_30px_-15px_rgba(15,23,42,0.1)] backdrop-blur-md">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <h1 className="text-sm font-bold tracking-tight text-slate-900 sm:text-base">
             {exercise ? "Scoped Stage Exercise" : "Chennai Coordinator Console"}
           </h1>
           {weather.source !== "UNAVAILABLE" ? (
-            <>
-              <span className="inline-flex items-center gap-1 border border-zinc-800 bg-[#09090B] px-2 py-0.5 text-zinc-200">
-                <CloudRain className="h-3 w-3" aria-hidden="true" />
+            <div className="flex flex-wrap items-center gap-2 font-mono text-[11px]">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-3 py-1 font-semibold text-slate-800">
+                <CloudRain className="h-3.5 w-3.5 text-sky-600" aria-hidden="true" />
                 {typeof weather.temperature_2m === "number"
                   ? `${weather.temperature_2m.toFixed(1)}°C · `
                   : ""}
-                RAIN {weather.rain}MM
+                {weather.rain} mm rain
               </span>
-              <span className="inline-flex items-center gap-1 border border-zinc-800 bg-[#09090B] px-2 py-0.5 text-zinc-200">
-                <Wind className="h-3 w-3" aria-hidden="true" />
-                {weather.wind_speed_10m} KM/H
+              {typeof weather.relative_humidity_2m === "number" ? (
+                <span className="rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-slate-700">
+                  {weather.relative_humidity_2m}% RH
+                </span>
+              ) : null}
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-slate-700">
+                <Wind className="h-3.5 w-3.5 text-emerald-600" aria-hidden="true" />
+                {weather.wind_speed_10m} km/h
               </span>
-              <span className="border border-emerald-500/50 bg-emerald-500/10 px-1.5 py-0.5 text-[10px] text-emerald-300">
-                OPEN-METEO {weather.source}
+              <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[10px] font-semibold uppercase text-emerald-800">
+                Open-Meteo {weather.source}
               </span>
-            </>
+            </div>
           ) : (
-            <span className="border border-amber-500/50 bg-amber-500/10 px-2 py-0.5 text-[10px] text-amber-300">
-              OPEN-METEO UNAVAILABLE
+            <span className="rounded-full border border-amber-200 bg-amber-50 px-3 py-1 font-mono text-[11px] font-semibold text-amber-800">
+              {exercise ? "Simulated Conditions" : "Open-Meteo Unavailable"}
             </span>
           )}
         </div>
@@ -257,19 +265,19 @@ export function Coordinator({ exercise }: { exercise?: string }) {
               void loadQueue();
               if (selectedId) void loadDetail(selectedId);
             }}
-            className="inline-flex items-center gap-1 border border-zinc-800 bg-[#09090B] px-2 py-1 text-[10px] uppercase text-zinc-300 hover:border-zinc-600"
+            className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100"
           >
-            <RefreshCw className="h-3 w-3" aria-hidden="true" />
-            REFRESH
+            <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+            Refresh
           </button>
           {!exercise ? (
             <button
               type="button"
               onClick={() => void handleLogout()}
-              className="inline-flex items-center gap-1 border border-zinc-800 bg-[#09090B] px-2 py-1 text-[10px] uppercase text-zinc-300 hover:border-red-500/70 hover:text-red-300"
+              className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-semibold text-slate-700 hover:border-rose-200 hover:bg-rose-50 hover:text-rose-700"
             >
-              <LogOut className="h-3 w-3" aria-hidden="true" />
-              SIGN OUT
+              <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
+              Sign Out
             </button>
           ) : null}
         </div>
@@ -278,23 +286,23 @@ export function Coordinator({ exercise }: { exercise?: string }) {
       {error ? (
         <p
           role="alert"
-          className="border border-red-500/70 bg-red-500/10 px-3 py-2 font-mono text-xs text-red-300"
+          className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs font-medium text-rose-800"
         >
           {error}
         </p>
       ) : null}
 
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[300px_1fr]">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-[310px_1fr]">
         {/* Left: Incident Queue */}
         <aside
           aria-label="Incident queue"
-          className="flex flex-col gap-2 border border-zinc-800 bg-zinc-950 p-3"
+          className="flex flex-col gap-2.5 rounded-3xl border border-slate-200/90 bg-white/85 p-4 shadow-[0_14px_34px_-16px_rgba(15,23,42,0.1)] backdrop-blur-md"
         >
-          <h2 className="font-mono text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
+          <h2 className="px-1 text-xs font-bold uppercase tracking-wider text-slate-500">
             Incident Queue ({queue.length})
           </h2>
           {queue.length === 0 ? (
-            <p className="font-mono text-xs text-zinc-400">
+            <p className="rounded-2xl border border-dashed border-slate-200 p-4 text-xs text-slate-500">
               No citizen incidents submitted yet.
             </p>
           ) : (
@@ -305,22 +313,40 @@ export function Coordinator({ exercise }: { exercise?: string }) {
                   key={row.id}
                   type="button"
                   onClick={() => setSelectedId(row.id)}
-                  className={`flex flex-col gap-1 border p-2.5 text-left font-mono transition-colors ${
+                  className={`flex flex-col gap-1.5 rounded-2xl border p-3 text-left transition-all ${
                     active
-                      ? "border-zinc-200 bg-zinc-900"
-                      : "border-zinc-800 bg-[#09090B] hover:border-zinc-600"
+                      ? "border-slate-900 bg-slate-900 text-white shadow-md"
+                      : "border-slate-200/90 bg-slate-50/70 text-slate-900 hover:border-slate-300 hover:bg-white"
                   }`}
                 >
-                  <div className="flex items-center justify-between text-xs">
-                    <strong className="text-white">{row.reference}</strong>
-                    <span className="border border-zinc-700 px-1.5 py-0.5 text-[9px] uppercase text-zinc-200">
+                  <div className="flex items-center justify-between font-mono text-xs">
+                    <strong className={active ? "text-white" : "text-slate-900"}>
+                      {row.reference}
+                    </strong>
+                    <span
+                      className={`rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase ${
+                        active
+                          ? "bg-white/15 text-emerald-300"
+                          : "border border-slate-200 bg-white text-slate-700"
+                      }`}
+                    >
                       {row.status}
                     </span>
                   </div>
-                  <div className="flex items-center justify-between text-[10px] text-zinc-400">
+                  <div
+                    className={`flex items-center justify-between text-xs ${
+                      active ? "text-slate-300" : "text-slate-600"
+                    }`}
+                  >
                     <span className="truncate">{row.location}</span>
                     {row.priority ? (
-                      <span className="text-amber-300">{row.priority}</span>
+                      <span
+                        className={`font-mono text-[11px] font-bold ${
+                          active ? "text-amber-300" : "text-amber-700"
+                        }`}
+                      >
+                        {row.priority}
+                      </span>
                     ) : null}
                   </div>
                 </button>
@@ -340,7 +366,7 @@ export function Coordinator({ exercise }: { exercise?: string }) {
               onAction={handleAction}
             />
           ) : (
-            <div className="border border-zinc-800 bg-zinc-950 p-6 font-mono text-xs text-zinc-400">
+            <div className="rounded-3xl border border-slate-200/90 bg-white/85 p-8 text-xs text-slate-500 shadow-sm">
               Select an incident from the queue to review location, road hazards,
               warehouse stock, and dispatch status.
             </div>

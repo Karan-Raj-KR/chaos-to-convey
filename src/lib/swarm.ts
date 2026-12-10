@@ -6,6 +6,7 @@ import { demoWeather, ruleBasedTriage } from "./fallbacks/swarm";
 import type { TriageCorrection } from "./incidents";
 import { haversineKm } from "./routing";
 import {
+  assessmentDecisionSchema,
   dispatchDecisionSchema,
   hazardAssessmentSchema,
   routeVetoSchema,
@@ -17,7 +18,6 @@ import {
 import { encodeDispatchSms } from "./sms-codec";
 import type {
   AgentMessage,
-  DispatchDecision,
   HubWarehouseRecord,
   RouteReport,
   RouteVeto,
@@ -246,6 +246,7 @@ function selectBestHub(
 
 export interface RunSwarmOptions {
   demo?: boolean;
+  preview?: boolean;
   city?: "Chennai" | "Bengaluru";
   warehouse?: WarehouseInventory;
   hubs?: HubWarehouseRecord[];
@@ -261,7 +262,7 @@ export async function runSwarm(intake: SosIntake, options: RunSwarmOptions = {})
     options.warehouse ??
       (options.hubs?.[0]
         ? { hubId: options.hubs[0].hubId, stock: options.hubs[0].stock }
-        : bengaluruWarehouse),
+        : options.city === "Bengaluru" ? bengaluruWarehouse : chennaiWarehouse),
   );
   const ask = geminiAgent(demo);
   const auditTrail: AgentMessage[] = [];
@@ -409,7 +410,7 @@ export async function runSwarm(intake: SosIntake, options: RunSwarmOptions = {})
   });
 
   const shared = { hubId: selectedHub.hubId, auditTrail };
-  let decision: DispatchDecision = { ...shared, status: "HOLD", smsPacket: null };
+  let decision: z.infer<typeof assessmentDecisionSchema> = { ...shared, status: "HOLD", smsPacket: null };
   if (route) {
     const warningCodes: WarningCode[] = [];
     if (vetoes.length) warningCodes.push("REROUTE");
@@ -428,7 +429,7 @@ export async function runSwarm(intake: SosIntake, options: RunSwarmOptions = {})
       status: "DISPATCH",
       routeId: route.id,
       manifest,
-      smsPacket: encodeDispatchSms(manifest),
+      smsPacket: options.preview ? null : encodeDispatchSms(manifest),
     };
   }
 
@@ -444,7 +445,7 @@ export async function runSwarm(intake: SosIntake, options: RunSwarmOptions = {})
     failoverFrom: failoverFrom ?? null,
     originCoords: selectedCoords ?? null,
     photoFindings: modelHazard?.photoFindings ?? null,
-    decision: dispatchDecisionSchema.parse(decision),
+    decision: options.preview ? assessmentDecisionSchema.parse(decision) : dispatchDecisionSchema.parse(decision),
   } as const;
 }
 

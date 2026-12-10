@@ -32,7 +32,7 @@ export function RoadReportEditor({
 }) {
   const [newRoadId, setNewRoadId] = useState("");
   const [newRoadDir, setNewRoadDir] = useState("");
-  const [newRoadCond, setNewRoadCond] = useState<RouteReport["condition"]>("CLEAR");
+  const [newRoadCond, setNewRoadCond] = useState<RouteReport["condition"]>("UNKNOWN");
   const [photoError, setPhotoError] = useState<string | null>(null);
   const photoInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -43,6 +43,7 @@ export function RoadReportEditor({
     onAddRoad({ id: cleanId, directions: cleanDir, condition: newRoadCond });
     setNewRoadId("");
     setNewRoadDir("");
+    setNewRoadCond("UNKNOWN");
   };
 
   const handlePhotoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -68,12 +69,12 @@ export function RoadReportEditor({
 
   return (
     <div>
-      <h3 className="font-mono text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
+      <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500">
         Candidate Road Reports (Click to Toggle)
       </h3>
-      <div className="mt-2 flex flex-col gap-1.5">
+      <div className="mt-2.5 flex flex-col gap-2">
         {roads.length === 0 ? (
-          <p className="font-mono text-xs text-zinc-400">
+          <p className="rounded-xl border border-dashed border-slate-200 bg-slate-50/70 p-3 text-xs text-slate-500">
             No candidate roads yet. Add a clear alternate route below before assessing.
           </p>
         ) : (
@@ -83,17 +84,17 @@ export function RoadReportEditor({
               type="button"
               disabled={assigned || busy}
               onClick={() => onToggleCondition(road.id)}
-              className="flex items-center justify-between border border-zinc-800 bg-[#09090B] px-2.5 py-1.5 text-left font-mono text-[11px] hover:border-zinc-600 disabled:opacity-50"
+              className="flex items-center justify-between rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2 text-left font-mono text-xs transition-colors hover:border-slate-300 hover:bg-white disabled:opacity-50"
             >
-              <span className="truncate text-zinc-200">
-                <span className="text-zinc-400">{road.id} {"//"} </span>
+              <span className="truncate text-slate-800">
+                <span className="font-semibold text-slate-500">{road.id} · </span>
                 {road.directions}
               </span>
               <span
-                className={`ml-2 shrink-0 border px-1.5 py-0.5 text-[9px] font-bold uppercase ${
+                className={`ml-2 shrink-0 rounded-full border px-2.5 py-0.5 text-[10px] font-bold uppercase ${
                   road.condition === "CLEAR"
-                    ? "border-emerald-500/60 bg-emerald-500/10 text-emerald-300"
-                    : "border-red-500/60 bg-red-500/10 text-red-300"
+                    ? "border-emerald-200 bg-emerald-50 text-emerald-800"
+                    : "border-rose-200 bg-rose-50 text-rose-800"
                 }`}
               >
                 {road.condition}
@@ -105,14 +106,14 @@ export function RoadReportEditor({
 
       {!assigned ? (
         <>
-          <div className="mt-2.5 grid grid-cols-1 gap-1.5 font-mono text-[11px] sm:grid-cols-[85px_1fr_95px_auto]">
+          <div className="mt-3 grid grid-cols-1 gap-2 font-mono text-xs sm:grid-cols-[90px_1fr_105px_auto]">
             <input
               type="text"
               placeholder="route-id"
               aria-label="New road ID"
               value={newRoadId}
               onChange={(e) => setNewRoadId(e.target.value)}
-              className="border border-zinc-800 bg-[#09090B] px-2 py-1 text-zinc-100"
+              className="rounded-xl border border-slate-200 bg-slate-50/80 px-2.5 py-1.5 text-slate-900 placeholder:text-slate-400 focus:border-slate-400 focus:bg-white focus:outline-none"
             />
             <input
               type="text"
@@ -120,13 +121,13 @@ export function RoadReportEditor({
               aria-label="New road directions"
               value={newRoadDir}
               onChange={(e) => setNewRoadDir(e.target.value)}
-              className="border border-zinc-800 bg-[#09090B] px-2 py-1 text-zinc-100"
+              className="rounded-xl border border-slate-200 bg-slate-50/80 px-2.5 py-1.5 text-slate-900 placeholder:text-slate-400 focus:border-slate-400 focus:bg-white focus:outline-none"
             />
             <select
               aria-label="New road condition"
               value={newRoadCond}
               onChange={(e) => setNewRoadCond(e.target.value as RouteReport["condition"])}
-              className="border border-zinc-800 bg-[#09090B] px-1.5 py-1 text-zinc-100"
+              className="rounded-xl border border-slate-200 bg-slate-50/80 px-2 py-1.5 text-slate-900 focus:border-slate-400 focus:bg-white focus:outline-none"
             >
               {CONDITIONS.map((cond) => (
                 <option key={cond} value={cond}>
@@ -138,16 +139,16 @@ export function RoadReportEditor({
               type="button"
               onClick={handleAdd}
               aria-label="Add candidate road"
-              className="inline-flex items-center justify-center gap-1 border border-zinc-700 bg-zinc-900 px-2 py-1 text-zinc-200 hover:border-zinc-500"
+              className="inline-flex items-center justify-center gap-1 rounded-full border border-slate-200 bg-white px-3 py-1.5 font-sans text-xs font-semibold text-slate-800 hover:bg-slate-100"
             >
-              <Plus className="h-3 w-3" aria-hidden="true" />
-              ADD
+              <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+              Add
             </button>
           </div>
 
-          <div className="mt-2.5 border-t border-zinc-800 pt-2.5 font-mono text-[11px]">
+          <div className="mt-3 border-t border-slate-200/80 pt-3 text-xs">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-[10px] uppercase text-zinc-400">
+              <span className="font-semibold text-slate-600">
                 Hazard Photo for Gemini Vision (Optional)
               </span>
               <input
@@ -162,10 +163,10 @@ export function RoadReportEditor({
                 <button
                   type="button"
                   onClick={() => photoInputRef.current?.click()}
-                  className="inline-flex items-center gap-1 border border-zinc-700 bg-zinc-900 px-2 py-1 text-[10px] uppercase text-zinc-200 hover:border-zinc-500"
+                  className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100"
                 >
-                  <Camera className="h-3 w-3" aria-hidden="true" />
-                  {photoDataUrl ? "CHANGE PHOTO" : "ATTACH PHOTO"}
+                  <Camera className="h-3.5 w-3.5" aria-hidden="true" />
+                  {photoDataUrl ? "Change Photo" : "Attach Photo"}
                 </button>
                 {photoDataUrl ? (
                   <button
@@ -175,36 +176,36 @@ export function RoadReportEditor({
                       if (photoInputRef.current) photoInputRef.current.value = "";
                     }}
                     aria-label="Remove road hazard photo"
-                    className="border border-zinc-800 p-1 text-zinc-400 hover:border-red-500/70 hover:text-red-400"
+                    className="rounded-full border border-slate-200 p-1.5 text-slate-500 hover:border-rose-300 hover:bg-rose-50 hover:text-rose-600"
                   >
-                    <Trash2 className="h-3 w-3" aria-hidden="true" />
+                    <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                   </button>
                 ) : null}
               </div>
             </div>
             {photoError ? (
-              <p role="alert" className="mt-1 text-[10px] text-red-400">
+              <p role="alert" className="mt-1.5 text-xs font-medium text-rose-700">
                 {photoError}
               </p>
             ) : null}
             {photoDataUrl ? (
-              <div className="mt-2 flex items-center gap-2 border border-zinc-800 bg-[#09090B] p-1.5">
+              <div className="mt-2.5 flex items-center gap-2.5 rounded-2xl border border-slate-200 bg-slate-50 p-2">
                 <Image
                   src={photoDataUrl}
                   alt="Road hazard preview"
                   width={48}
                   height={36}
                   unoptimized
-                  className="h-9 w-12 border border-zinc-800 object-cover"
+                  className="h-9 w-12 rounded-lg border border-slate-200 object-cover"
                 />
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-[10px] text-zinc-200">{photoName}</p>
+                  <p className="truncate font-mono text-[11px] text-slate-700">{photoName}</p>
                   {roads.length > 0 ? (
                     <select
                       aria-label="Route depicted in hazard photo"
                       value={photoRouteId ?? roads[0]?.id ?? ""}
                       onChange={(e) => onPhotoRouteIdChange(e.target.value)}
-                      className="mt-1 border border-zinc-800 bg-zinc-950 px-1.5 py-0.5 text-[10px] text-zinc-200"
+                      className="mt-1 rounded-lg border border-slate-200 bg-white px-2 py-0.5 font-mono text-[11px] text-slate-800"
                     >
                       {roads.map((r) => (
                         <option key={r.id} value={r.id}>

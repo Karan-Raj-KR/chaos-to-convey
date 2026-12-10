@@ -102,17 +102,20 @@ export function CitizenIntake({ demo = false }: { demo?: boolean }) {
   };
 
   return (
-    <div className="mx-auto grid max-w-4xl grid-cols-1 gap-5 lg:grid-cols-[1.2fr_0.8fr]">
+    <div className="mx-auto grid max-w-5xl grid-cols-1 gap-6 lg:grid-cols-[1.2fr_0.8fr]">
       <section
         aria-labelledby="request-help-heading"
-        className="border border-zinc-800 bg-zinc-950 p-5"
+        className="rounded-3xl border border-slate-200/90 bg-white/85 p-6 shadow-[0_20px_50px_-18px_rgba(15,23,42,0.1)] backdrop-blur-md sm:p-7"
       >
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-800 pb-3">
+        <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-200/80 pb-4">
           <div>
-            <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-zinc-400">
-              PUBLIC FLOOD INTAKE {"//"} CHENNAI
+            <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-emerald-700">
+              Chennai Flood Dispatch Intake
             </p>
-            <h1 id="request-help-heading" className="mt-1 text-2xl font-bold text-white">
+            <h1
+              id="request-help-heading"
+              className="mt-1 text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl"
+            >
               Request Help
             </h1>
           </div>
@@ -122,33 +125,36 @@ export function CitizenIntake({ demo = false }: { demo?: boolean }) {
             onClick={() => void submitHelp(true)}
             disabled={submitting}
             aria-label="Run Stage Demo Velachery Tamil exercise"
-            className="inline-flex items-center gap-1.5 border border-amber-500/70 bg-amber-500/10 px-3 py-1.5 font-mono text-[11px] font-semibold uppercase text-amber-300 transition-colors hover:bg-amber-500/20 focus-visible:outline-2 focus-visible:outline-white disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 rounded-full border border-amber-300 bg-amber-50 px-3.5 py-2 text-xs font-semibold text-amber-900 shadow-xs transition-colors hover:bg-amber-100 focus-visible:outline-2 focus-visible:outline-slate-900 disabled:opacity-50"
           >
-            <Play className="h-3.5 w-3.5" aria-hidden="true" />
-            STAGE DEMO EXERCISE
+            <Play className="h-3.5 w-3.5 fill-amber-600 text-amber-700" aria-hidden="true" />
+            Stage Demo Exercise
           </button>
         </div>
 
-        <p className="mt-3 text-sm leading-relaxed text-zinc-300">
-          Describe your flood emergency in Tamil, English, or Tanglish. Your request is
-          saved immediately with a private tracking link—no account or location permission
-          required.
+        <p className="mt-4 text-sm leading-relaxed text-slate-600">
+          Describe your flood emergency in Tamil, English, or Tanglish. Your request saves
+          immediately with a private tracking link—no login or location permission needed.
         </p>
 
-        <div className="mt-4 flex flex-col gap-3">
+        <div className="mt-5 flex flex-col gap-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <label
               htmlFor="citizen-sos-input"
-              className="font-mono text-xs uppercase tracking-wider text-zinc-300"
+              className="text-xs font-semibold tracking-tight text-slate-800"
             >
-              What happened &amp; what do you need?
+              What happened &amp; what supplies are needed?
             </label>
-            <div className="flex items-center gap-1" role="group" aria-label="SOS language">
+            <div
+              className="flex items-center gap-1 rounded-full border border-slate-200 bg-slate-100/80 p-0.5"
+              role="group"
+              aria-label="SOS language"
+            >
               {(
                 [
                   { id: "ta", label: "தமிழ் / TA" },
                   { id: "en", label: "EN" },
-                  { id: "tanglish", label: "TANGLISH" },
+                  { id: "tanglish", label: "Tanglish" },
                 ] as const
               ).map((lang) => (
                 <button
@@ -156,10 +162,10 @@ export function CitizenIntake({ demo = false }: { demo?: boolean }) {
                   type="button"
                   onClick={() => setLanguageHint(lang.id)}
                   aria-pressed={languageHint === lang.id}
-                  className={`border px-2 py-0.5 font-mono text-[10px] uppercase transition-colors focus-visible:outline-2 focus-visible:outline-white ${
+                  className={`rounded-full px-3 py-1 text-[11px] font-semibold transition-all focus-visible:outline-2 focus-visible:outline-slate-900 ${
                     languageHint === lang.id
-                      ? "border-zinc-200 bg-zinc-100 font-bold text-black"
-                      : "border-zinc-800 bg-[#09090B] text-zinc-300 hover:border-zinc-600"
+                      ? "bg-slate-900 text-white shadow-xs"
+                      : "text-slate-600 hover:text-slate-900"
                   }`}
                 >
                   {lang.label}
@@ -168,16 +174,16 @@ export function CitizenIntake({ demo = false }: { demo?: boolean }) {
             </div>
           </div>
 
-          <div className="border border-zinc-800 bg-[#09090B] focus-within:border-zinc-400">
+          <div className="overflow-hidden rounded-2xl border border-slate-200 bg-slate-50/70 transition-colors focus-within:border-slate-400 focus-within:bg-white">
             <textarea
               id="citizen-sos-input"
               rows={4}
               value={sosText}
               onChange={(e) => setSosText(e.target.value)}
               placeholder="Example: Velachery MRTS pakkam water inside house, 2 insulin packs and 1 boat venum..."
-              className="w-full resize-none bg-transparent p-3 font-mono text-sm leading-relaxed text-zinc-100 placeholder:text-zinc-500 focus:outline-none"
+              className="w-full resize-none bg-transparent p-3.5 text-sm leading-relaxed text-slate-900 placeholder:text-slate-400 focus:outline-none"
             />
-            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-zinc-800 px-3 py-2">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200/80 bg-white/60 px-3.5 py-2.5">
               <VoiceIntakeControls
                 languageHint={languageHint}
                 sosText={sosText}
@@ -187,17 +193,17 @@ export function CitizenIntake({ demo = false }: { demo?: boolean }) {
                   if (!landmark.trim()) setLandmark(hint);
                 }}
               />
-              <span className="font-mono text-[11px] text-zinc-400">
+              <span className="font-mono text-[11px] tabular-nums text-slate-500">
                 {sosText.length}/2000
               </span>
             </div>
           </div>
 
-          <div className="grid grid-cols-1 gap-3 border border-zinc-800 bg-[#09090B] p-3">
+          <div className="flex flex-col gap-3 rounded-2xl border border-slate-200/90 bg-slate-50/70 p-4">
             <div>
               <label
                 htmlFor="citizen-landmark"
-                className="font-mono text-xs uppercase tracking-wider text-zinc-300"
+                className="text-xs font-semibold text-slate-800"
               >
                 Landmark or Neighbourhood
               </label>
@@ -207,9 +213,9 @@ export function CitizenIntake({ demo = false }: { demo?: boolean }) {
                 value={landmark}
                 onChange={(e) => setLandmark(e.target.value)}
                 placeholder="e.g. Velachery MRTS station, Adyar Bus Depot"
-                className="mt-1.5 w-full border border-zinc-800 bg-zinc-950 px-3 py-2 font-mono text-sm text-zinc-100 placeholder:text-zinc-500 focus:border-zinc-400 focus:outline-none"
+                className="mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-slate-400 focus:outline-none"
               />
-              <div className="mt-2 flex flex-wrap gap-1.5">
+              <div className="mt-2.5 flex flex-wrap gap-1.5">
                 {Object.values(CHENNAI_LOCALITIES).map((loc) => (
                   <button
                     key={loc.name}
@@ -219,7 +225,7 @@ export function CitizenIntake({ demo = false }: { demo?: boolean }) {
                       setPinLat(String(loc.point[0]));
                       setPinLng(String(loc.point[1]));
                     }}
-                    className="border border-zinc-800 bg-zinc-950 px-2 py-0.5 font-mono text-[10px] uppercase text-zinc-300 hover:border-zinc-500 hover:text-white focus-visible:outline-2 focus-visible:outline-white"
+                    className="rounded-full border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-700 transition-colors hover:border-slate-300 hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-slate-900"
                   >
                     {loc.name}
                   </button>
@@ -227,28 +233,28 @@ export function CitizenIntake({ demo = false }: { demo?: boolean }) {
               </div>
             </div>
 
-            <div className="border-t border-zinc-800 pt-2.5">
+            <div className="border-t border-slate-200/80 pt-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="font-mono text-[11px] uppercase text-zinc-400">
+                <span className="text-xs font-medium text-slate-600">
                   Optional Pin Coordinates (No Permission Required)
                 </span>
                 <button
                   type="button"
                   onClick={handleUseLocation}
-                  className="inline-flex items-center gap-1 border border-zinc-700 bg-zinc-900 px-2 py-1 font-mono text-[10px] uppercase text-zinc-200 hover:border-zinc-500 focus-visible:outline-2 focus-visible:outline-white"
+                  className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-1 text-[11px] font-semibold text-slate-700 transition-colors hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-slate-900"
                 >
-                  <MapPin className="h-3 w-3" aria-hidden="true" />
-                  SHARE GPS PIN (OPT)
+                  <MapPin className="h-3.5 w-3.5 text-emerald-600" aria-hidden="true" />
+                  Share GPS Pin (Optional)
                 </button>
               </div>
-              <div className="mt-2 grid grid-cols-2 gap-2">
+              <div className="mt-2 grid grid-cols-2 gap-2.5">
                 <input
                   type="text"
                   aria-label="Latitude (optional)"
                   value={pinLat}
                   onChange={(e) => setPinLat(e.target.value)}
                   placeholder="Lat e.g. 12.9783"
-                  className="border border-zinc-800 bg-zinc-950 px-2.5 py-1.5 font-mono text-xs text-zinc-200 placeholder:text-zinc-500 focus:border-zinc-400 focus:outline-none"
+                  className="rounded-xl border border-slate-200 bg-white px-3 py-2 font-mono text-xs text-slate-800 placeholder:text-slate-400 focus:border-slate-400 focus:outline-none"
                 />
                 <input
                   type="text"
@@ -256,7 +262,7 @@ export function CitizenIntake({ demo = false }: { demo?: boolean }) {
                   value={pinLng}
                   onChange={(e) => setPinLng(e.target.value)}
                   placeholder="Lng e.g. 80.2188"
-                  className="border border-zinc-800 bg-zinc-950 px-2.5 py-1.5 font-mono text-xs text-zinc-200 placeholder:text-zinc-500 focus:border-zinc-400 focus:outline-none"
+                  className="rounded-xl border border-slate-200 bg-white px-3 py-2 font-mono text-xs text-slate-800 placeholder:text-slate-400 focus:border-slate-400 focus:outline-none"
                 />
               </div>
             </div>
@@ -265,7 +271,7 @@ export function CitizenIntake({ demo = false }: { demo?: boolean }) {
           {error ? (
             <p
               role="alert"
-              className="border border-red-500/70 bg-red-500/10 px-3 py-2 font-mono text-xs text-red-300"
+              className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs font-medium text-rose-800"
             >
               {error}
             </p>
@@ -275,110 +281,142 @@ export function CitizenIntake({ demo = false }: { demo?: boolean }) {
             type="button"
             onClick={() => void submitHelp(demo)}
             disabled={submitting}
-            className="inline-flex w-full items-center justify-center gap-2 border border-zinc-100 bg-zinc-100 px-4 py-3 font-mono text-xs font-bold uppercase tracking-[0.14em] text-black transition-colors hover:bg-white focus-visible:outline-2 focus-visible:outline-white disabled:opacity-50"
+            className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-slate-900 px-5 py-3.5 text-xs font-semibold tracking-wide text-white shadow-sm transition-colors hover:bg-slate-800 focus-visible:outline-2 focus-visible:outline-slate-900 disabled:opacity-50"
           >
             <Send className="h-4 w-4" aria-hidden="true" />
             {submitting
-              ? "SAVING REQUEST..."
+              ? "Saving Request..."
               : demo
-                ? "REQUEST HELP (LAUNCH STAGE DEMO)"
-                : "REQUEST HELP"}
+                ? "Request Help (Launch Stage Demo)"
+                : "Request Help"}
           </button>
         </div>
       </section>
 
       <aside
         aria-label="Request confirmation and what happens next"
-        className="flex flex-col gap-4 border border-zinc-800 bg-zinc-950 p-5"
+        className="flex flex-col gap-4 rounded-3xl border border-slate-200/90 bg-white/85 p-6 shadow-[0_20px_50px_-18px_rgba(15,23,42,0.1)] backdrop-blur-md sm:p-7"
       >
         {receipt ? (
-          <div className="flex flex-col gap-3">
-            <div className="border-b border-zinc-800 pb-3">
-              <p className="font-mono text-[11px] uppercase tracking-wider text-emerald-400">
-                REQUEST SAVED {"//"} DO NOT LOSE THIS LINK
+          <div className="flex flex-col gap-4">
+            <div className="border-b border-slate-200/80 pb-4">
+              <p className="font-mono text-[11px] font-semibold uppercase tracking-wider text-emerald-700">
+                Request Saved · Keep This Link Private
               </p>
-              <h2 className="mt-1 font-mono text-xl font-bold text-white">
+              <h2 className="mt-1 font-mono text-2xl font-bold text-slate-900">
                 {receipt.reference}
               </h2>
               {receipt.demo ? (
-                <span className="mt-1.5 inline-block border border-amber-500/60 bg-amber-500/10 px-2 py-0.5 font-mono text-[10px] uppercase text-amber-300">
-                  ISOLATED STAGE DEMO EXERCISE
+                <span className="mt-2 inline-block rounded-full border border-amber-300 bg-amber-50 px-2.5 py-0.5 font-mono text-[11px] font-semibold text-amber-800">
+                  Isolated Stage Demo Exercise
                 </span>
               ) : null}
             </div>
 
-            <div className="border border-zinc-800 bg-[#09090B] p-3">
-              <p className="font-mono text-[10px] uppercase text-zinc-400">
-                PRIVATE STATUS LINK (WORKS ON ANY DEVICE)
+            <div className="rounded-2xl border border-slate-200 bg-slate-50/80 p-4">
+              <p className="font-mono text-[11px] font-semibold uppercase text-slate-500">
+                Private Status Link (Any Device)
               </p>
-              <p className="mt-1 break-all font-mono text-xs text-emerald-300">
+              <p className="mt-1.5 break-all font-mono text-xs text-emerald-800">
                 {trackingUrl}
               </p>
               <div className="mt-3 flex flex-wrap gap-2">
                 <button
                   type="button"
                   onClick={copyTrackingLink}
-                  className="inline-flex items-center gap-1.5 border border-zinc-700 bg-zinc-900 px-2.5 py-1.5 font-mono text-[11px] uppercase text-zinc-200 hover:border-zinc-500 focus-visible:outline-2 focus-visible:outline-white"
+                  className="inline-flex items-center gap-1.5 rounded-full border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-slate-900"
                 >
                   {copiedTracking ? (
-                    <Check className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
+                    <Check className="h-3.5 w-3.5 text-emerald-600" aria-hidden="true" />
                   ) : (
                     <Copy className="h-3.5 w-3.5" aria-hidden="true" />
                   )}
-                  {copiedTracking ? "COPIED" : "COPY LINK"}
+                  {copiedTracking ? "Copied" : "Copy Link"}
                 </button>
                 <Link
                   href={`/track/${receipt.tracking}`}
-                  className="inline-flex items-center gap-1.5 border border-zinc-200 bg-zinc-100 px-2.5 py-1.5 font-mono text-[11px] font-bold uppercase text-black hover:bg-white focus-visible:outline-2 focus-visible:outline-white"
+                  className="inline-flex items-center gap-1.5 rounded-full bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white hover:bg-slate-800 focus-visible:outline-2 focus-visible:outline-slate-900"
                 >
                   <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-                  OPEN STATUS TRACKER
+                  Open Status Tracker
                 </Link>
               </div>
             </div>
 
             {receipt.demoAccess ? (
-              <div className="border border-amber-500/60 bg-amber-500/10 p-3">
-                <p className="font-mono text-[10px] font-semibold uppercase text-amber-300">
-                  PRESENTER HANDOFF {"//"} COORDINATOR EXERCISE LINK
+              <div className="rounded-2xl border border-amber-200 bg-amber-50/90 p-4">
+                <p className="font-mono text-[11px] font-semibold uppercase text-amber-900">
+                  Presenter Handoff · Coordinator Console
                 </p>
-                <p className="mt-1 text-xs text-zinc-200">
-                  Open this scoped exercise in the Coordinator console to review the
-                  flooded MRTS road veto, reserve partial stock, and generate the
-                  160-char driver SMS.
+                <p className="mt-1.5 text-xs leading-relaxed text-amber-900/85">
+                  Open this isolated exercise in the Coordinator view to inspect the flooded
+                  MRTS veto, reserve partial stock, and generate the 160-char driver SMS.
                 </p>
                 <Link
                   href={`/coordinator?exercise=${encodeURIComponent(receipt.demoAccess)}`}
-                  className="mt-2.5 inline-flex items-center gap-1.5 border border-amber-400 bg-amber-400 px-3 py-1.5 font-mono text-[11px] font-bold uppercase text-black hover:bg-amber-300 focus-visible:outline-2 focus-visible:outline-white"
+                  className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-slate-900 px-4 py-2 text-xs font-semibold text-white hover:bg-slate-800 focus-visible:outline-2 focus-visible:outline-slate-900"
                 >
                   <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-                  OPEN COORDINATOR EXERCISE
+                  Open Coordinator Exercise
                 </Link>
               </div>
             ) : null}
           </div>
         ) : (
-          <div>
-            <h2 className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-zinc-400">
-              HOW RELIEF DISPATCH WORKS
-            </h2>
-            <ol className="mt-3 space-y-3 font-mono text-xs text-zinc-300">
-              <li className="border-l-2 border-zinc-700 pl-3">
-                <strong className="block text-white">1. Saved Immediately</strong>
-                Your request is written to persistent storage before AI runs, giving
-                you a private status link.
-              </li>
-              <li className="border-l-2 border-zinc-700 pl-3">
-                <strong className="block text-white">2. Road &amp; Stock Verified</strong>
-                Responders check flooded Chennai routes, live Open-Meteo weather, and
-                Guindy hub inventory before dispatching.
-              </li>
-              <li className="border-l-2 border-zinc-700 pl-3">
-                <strong className="block text-white">3. Offline Driver SMS</strong>
-                Drivers receive a checksummed 160-character SMS that decodes offline
-                when mobile data drops.
-              </li>
-            </ol>
+          <div className="flex h-full flex-col justify-between gap-5">
+            <div>
+              <h2 className="text-sm font-bold tracking-tight text-slate-900">
+                How Relief Dispatch Works
+              </h2>
+              <ol className="mt-4 space-y-4 text-xs leading-relaxed text-slate-600">
+                <li className="flex gap-3">
+                  <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-slate-900 font-mono text-[11px] font-bold text-white">
+                    1
+                  </span>
+                  <div>
+                    <strong className="block text-sm font-semibold text-slate-900">
+                      Saved Immediately
+                    </strong>
+                    Your request persists to SQLite WAL storage before AI runs, issuing an
+                    unlinked private status link.
+                  </div>
+                </li>
+                <li className="flex gap-3">
+                  <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-emerald-600 font-mono text-[11px] font-bold text-white">
+                    2
+                  </span>
+                  <div>
+                    <strong className="block text-sm font-semibold text-slate-900">
+                      Adversarial Hazard &amp; Stock Check
+                    </strong>
+                    Four specialized agents cross-check live Chennai weather, road vetoes, and
+                    Guindy hub reserves before dispatch.
+                  </div>
+                </li>
+                <li className="flex gap-3">
+                  <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-sky-600 font-mono text-[11px] font-bold text-white">
+                    3
+                  </span>
+                  <div>
+                    <strong className="block text-sm font-semibold text-slate-900">
+                      Offline Driver SMS Brief
+                    </strong>
+                    Drivers receive a CRC-16 checksummed 160-character SMS that decodes
+                    without cellular data.
+                  </div>
+                </li>
+              </ol>
+            </div>
+
+            <div className="rounded-2xl bg-slate-900 p-4 text-white">
+              <p className="font-mono text-[10px] uppercase tracking-wider text-emerald-400">
+                Zero-Drop Guarantee
+              </p>
+              <p className="mt-1 text-xs leading-relaxed text-slate-300">
+                Other citizens&apos; reports and internal responder telemetry stay strictly
+                private on your status tracker.
+              </p>
+            </div>
           </div>
         )}
       </aside>

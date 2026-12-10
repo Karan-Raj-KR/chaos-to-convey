@@ -15,7 +15,7 @@ export function privateJson(body: unknown, status = 200, headers?: HeadersInit):
 
 const MAX_BODY_BYTES = 1024 * 1024;
 
-export async function readJson(request: Request): Promise<unknown> {
+export async function readJson(request: Request, maxBytes = MAX_BODY_BYTES): Promise<unknown> {
   const reader = request.body?.getReader();
   const decoder = new TextDecoder("utf-8", { fatal: true });
   let bytes = 0;
@@ -24,9 +24,9 @@ export async function readJson(request: Request): Promise<unknown> {
     if (reader) {
       for (let chunk = await reader.read(); !chunk.done; chunk = await reader.read()) {
         bytes += chunk.value.byteLength;
-        if (bytes > MAX_BODY_BYTES) {
-          void reader.cancel().catch(() => {});
-          throw new BadRequest("Request body exceeds 1 MiB.", 413);
+        if (bytes > maxBytes) {
+          void reader.cancel().catch(() => console.warn("Could not cancel oversized JSON request"));
+          throw new BadRequest("Request body exceeds the allowed size.", 413);
         }
         text += decoder.decode(chunk.value, { stream: true });
       }

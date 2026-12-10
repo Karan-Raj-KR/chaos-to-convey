@@ -13,6 +13,7 @@ import {
   type OperatorAction,
   type TrackingProjection,
 } from "./incidents";
+import { encodeDispatchSms } from "./sms-codec";
 import { routeReportSchema, supplyKinds } from "./schemas";
 import type { RouteReport, Supplies, WarehouseInventory } from "./types";
 
@@ -57,6 +58,7 @@ function mapIncident(row: IncidentRow): Incident {
   const assessment = row.assessment_json
     ? incidentAssessmentSchema.parse(JSON.parse(row.assessment_json))
     : null;
+  if (assessment && !row.assigned) assessment.decision.smsPacket = null;
   const cargo = row.cargo_json ? (JSON.parse(row.cargo_json) as Supplies) : null;
   const pending = row.pending_json
     ? (JSON.parse(row.pending_json) as Partial<Supplies>)
@@ -130,8 +132,8 @@ export function createIncidentStore(dbPath: string): IncidentStore {
   }
   const db = new DatabaseSync(dbPath);
   db.exec(`
-    PRAGMA journal_mode = WAL;
     PRAGMA busy_timeout = 5000;
+    PRAGMA journal_mode = WAL;
     CREATE TABLE IF NOT EXISTS incidents (
       id TEXT PRIMARY KEY,
       demo INTEGER NOT NULL,
@@ -365,7 +367,7 @@ export function createIncidentStore(dbPath: string): IncidentStore {
 
         db.prepare(
           `UPDATE incidents
-           SET roads_json = ?, revision = ?, updated = ?
+           SET roads_json = ?, status = 'REVIEW', hold = NULL, assessment_json = NULL, revision = ?, updated = ?
            WHERE id = ?`,
         ).run(JSON.stringify(nextRoads), row.revision + 1, now, id);
 
@@ -382,6 +384,7 @@ export function createIncidentStore(dbPath: string): IncidentStore {
           throw new IncidentConflict("Incident changed while assessment was running.");
         }
         const validated = incidentAssessmentSchema.parse(assessment);
+        validated.decision.smsPacket = null;
         const now = new Date().toISOString();
 
         db.prepare(
@@ -429,7 +432,7 @@ export function createIncidentStore(dbPath: string): IncidentStore {
 
           const incident = mapIncident(row);
           const plan = incident.assessment;
-          if (!plan || plan.decision.status !== "DISPATCH") {
+          if (row.status !== "REVIEW" || !plan || plan.decision.status !== "DISPATCH") {
             throw new IncidentConflict("A verified dispatch plan is required before assigning.");
           }
 
@@ -445,6 +448,14 @@ export function createIncidentStore(dbPath: string): IncidentStore {
             throw new IncidentConflict("No cargo available in the proposed plan.");
           }
 
+          if (plan.decision.hubId !== reliefHub.id) {
+            throw new IncidentConflict("Proposed stock does not belong to the live incident warehouse.");
+          }
+          const manifest = { ...plan.decision.manifest, route: roadEntry.directions, cargo };
+          const confirmedAssessment: IncidentAssessment = {
+            ...plan,
+            decision: { ...plan.decision, manifest, smsPacket: encodeDispatchSms(manifest) },
+          };
           const scope = incident.demo ? incident.id : "live";
           const stockUpdate = db
             .prepare(
@@ -485,6 +496,7 @@ export function createIncidentStore(dbPath: string): IncidentStore {
                  hold = NULL,
                  assigned = 1,
                  assigned_revision = ?,
+                 assessment_json = ?,
                  cargo_json = ?,
                  pending_json = ?,
                  revision = ?,
@@ -492,6 +504,7 @@ export function createIncidentStore(dbPath: string): IncidentStore {
              WHERE id = ?`,
           ).run(
             operation.revision,
+            JSON.stringify(confirmedAssessment),
             JSON.stringify(cargo),
             pending ? JSON.stringify(pending) : null,
             row.revision + 1,

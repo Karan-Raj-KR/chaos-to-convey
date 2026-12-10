@@ -62,7 +62,7 @@ describe("Chennai citizen-to-responder workflow", () => {
     expect(reviewed.status).toBe(200);
     const { incident } = await reviewed.json();
     expect(incident.assessment.vetoes).toEqual([{ routeId: "underpass", reason: expect.any(String) }]);
-    expect(incident.assessment.decision).toMatchObject({ status: "DISPATCH", routeId: "alternate" });
+    expect(incident.assessment.decision).toMatchObject({ status: "DISPATCH", routeId: "alternate", smsPacket: null });
     expect(incident.assessment.decision.auditTrail.map(({ state }: { state: string }) => state)).toEqual(["REPORT", "VETO", "COUNTER_BID", "DISPATCH"]);
     expect(await (await getTracking(tracking)).json()).toMatchObject({ status: "REVIEW", cargo: null });
 
@@ -131,8 +131,33 @@ describe("Chennai citizen-to-responder workflow", () => {
       expect(results.map(({ status }) => status)).toEqual(["fulfilled", "rejected"]);
       expect(secondClient.warehouse().stock).toEqual({ insulinPacks: 0, rescueBoats: 1, foodCrates: 1 });
       expect(secondClient.get(a.id)?.assigned).toBe(true);
-      expect(firstClient.get(b.id)?.assigned).toBe(false);
+      expect(firstClient.get(b.id)).toMatchObject({ assigned: false, assessment: { decision: { smsPacket: null } } });
     } finally { firstClient.close(); secondClient.close(); }
+  });
+
+  it("invalidates the previous proposal during reassessment and blocks held assignments", async () => {
+    const store = createIncidentStore(":memory:");
+    try {
+      const { id } = store.create(report);
+      const plan = await runSwarm({ sosText: report.sosText, routes: exercise.roads }, { demo: true });
+      const first = store.beginReview(id, { action: "assess", revision: 0, roads: exercise.roads });
+      const proposed = store.finishReview(id, first.revision, plan);
+      expect(proposed.assessment?.decision.smsPacket).toBeNull();
+      const held = store.act(id, { action: "hold", revision: proposed.revision, reason: "REVIEW" });
+      expect(() => store.act(id, { action: "assign", revision: held.revision })).toThrow(/verified dispatch/);
+      const reassessing = store.beginReview(id, { action: "assess", revision: held.revision, roads: exercise.roads });
+      expect(reassessing.assessment).toBeNull();
+      expect(() => store.act(id, { action: "assign", revision: reassessing.revision })).toThrow(/verified dispatch/);
+      expect(store.warehouse().stock).toEqual(initialStock);
+    } finally { store.close(); }
+  });
+
+  it("rejects live intake and sign-in on the disposable demo host", async () => {
+    vi.stubEnv("CONVOY_DEMO_ONLY", "1");
+    vi.stubEnv("COORDINATOR_ACCESS_KEY", testKey);
+    expect((await intake(request("/api/incidents", report))).status).toBe(403);
+    expect((await login(request("/api/coordinator/session", { key: testKey }))).status).toBe(403);
+    expect((await intake(request("/api/incidents", { demo: true }))).status).toBe(201);
   });
 
   it("rejects stale reviews and cannot assign a stored plan for a vetoed road", async () => {

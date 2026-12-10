@@ -15,7 +15,7 @@ Chennai is the first exercise city. A flood report starts with a citizen who nee
 
 - Sign in to the incident queue. Read the original report, pin, triage, candidate roads, warehouse stock, and four-agent audit trail.
 - Add or revise road reports, correct AI triage, and assess a new plan. The server accepts only cleared, non-vetoed routes and enforces stock limits.
-- Confirm a proposed load or place the request on hold. Confirmation reserves shared stock once, even when retried. Share the SMS and record departure and delivery.
+- Confirm a proposed load or place the request on hold. Confirmation reserves shared stock and releases the driver SMS together, even when retried. Share the confirmed route and record departure and delivery.
 
 ## Driver
 
@@ -26,3 +26,10 @@ Chennai is the first exercise city. A flood report starts with a citizen who nee
 A separate demo exercise provides a Tamil SOS from Velachery, a simulated blocked road and alternate, and a warehouse with one fewer insulin pack than requested. It runs without Gemini, Open-Meteo, map tiles, or routing services. Each exercise has its own incident and stock.
 
 The milestone covers a single Chennai hub, one convoy per incident, and a private status link. It uses one shared persistent database file and manual SMS handoff. A gateway, staff roster, live vehicle tracking, and additional deliveries against the same request are outside the milestone.
+
+## Reliability acceptance criteria
+
+- All live warehouse reads and reservations refer to the same SQLite ledger. Standalone live assessments are read-only. The batch exercise uses separate synthetic stock.
+- An unassigned incident exposes a proposal without a driver packet. A confirmed assignment stores its packet atomically with the reservation. The driver follows the confirmed road instructions.
+- After a process restart on the same durable volume, the original private tracking link, confirmed packet, and remaining stock still work. The disposable Cloud Run exercise accepts synthetic incidents only.
+- A reviewer can independently exercise the Chennai workflow using the steps and observable outcomes in the pitch guide.

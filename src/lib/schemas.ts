@@ -134,3 +134,9 @@ export const dispatchDecisionSchema = z.discriminatedUnion("status", [
     smsPacket: smsPacketSchema,
   }),
 ]);
+
+// A stored proposal carries no driver packet until its load has been reserved.
+export const assessmentDecisionSchema = z.discriminatedUnion("status", [
+  dispatchDecisionSchema.options[0],
+  dispatchDecisionSchema.options[1].extend({ smsPacket: smsPacketSchema.nullable() }),
+]);

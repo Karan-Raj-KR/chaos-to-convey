@@ -1,9 +1,7 @@
 "use client";
 
-import { useEffect } from "react";
 import Link from "next/link";
-import { AlertTriangle, RotateCcw } from "lucide-react";
-import { ConvoyShell } from "@/components/ConvoyShell";
+import { AlertTriangle, Play, RotateCcw } from "lucide-react";
 
 export default function AppError({
   error,
@@ -12,42 +10,42 @@ export default function AppError({
   error: Error;
   reset: () => void;
 }) {
-  useEffect(() => {
-    console.error("Relief app rendering failed", error.name);
-  }, [error]);
-
   return (
-    <ConvoyShell>
+    <main className="mx-auto flex min-h-screen max-w-xl flex-col justify-center px-4 py-12">
       <section
-        aria-labelledby="app-error-heading"
-        className="mx-auto max-w-lg border border-red-500/70 bg-zinc-950 p-6 font-mono"
+        role="alert"
+        className="rounded-3xl border border-rose-200 bg-white/95 p-7 shadow-[0_20px_50px_-15px_rgba(15,23,42,0.12)] backdrop-blur-md"
       >
-        <div className="flex items-center gap-2 text-red-400">
-          <AlertTriangle className="h-4 w-4" aria-hidden="true" />
-          <h1 id="app-error-heading" className="text-sm font-bold uppercase tracking-wider">
-            This page couldn’t load
+        <div className="flex items-center gap-2.5 text-rose-700">
+          <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-rose-50 text-rose-600">
+            <AlertTriangle className="h-4 w-4" aria-hidden="true" />
+          </span>
+          <h1 className="text-base font-bold tracking-tight text-slate-900">
+            Something interrupted this view
           </h1>
         </div>
-        <p className="mt-2 text-xs leading-relaxed text-zinc-300">
-          Try again to reconnect to the relief app or launch the isolated Stage Demo.
+        <p className="mt-3 text-sm leading-relaxed text-slate-600">
+          {error.message || "An unexpected client error occurred."} Saved flood
+          requests remain intact in the Chennai ledger.
         </p>
-        <div className="mt-4 flex flex-wrap gap-2">
+        <div className="mt-6 flex flex-wrap gap-2.5">
           <button
             type="button"
             onClick={reset}
-            className="inline-flex items-center gap-1.5 border border-zinc-200 bg-zinc-100 px-3 py-1.5 text-xs font-bold uppercase text-black hover:bg-white focus-visible:outline-2 focus-visible:outline-white"
+            className="inline-flex items-center gap-1.5 rounded-full bg-slate-900 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-slate-800 focus-visible:outline-2 focus-visible:outline-slate-900"
           >
             <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-            Retry
+            Retry View
           </button>
           <Link
             href="/?demo=1"
-            className="inline-flex items-center border border-zinc-700 bg-[#09090B] px-3 py-1.5 text-xs uppercase text-zinc-200 hover:border-zinc-500 focus-visible:outline-2 focus-visible:outline-white"
+            className="inline-flex items-center gap-1.5 rounded-full border border-amber-300 bg-amber-50 px-4 py-2 text-xs font-semibold text-amber-800 transition-colors hover:bg-amber-100 focus-visible:outline-2 focus-visible:outline-slate-900"
           >
+            <Play className="h-3.5 w-3.5" aria-hidden="true" />
             Open Stage Demo
           </Link>
         </div>
       </section>
-    </ConvoyShell>
+    </main>
   );
 }

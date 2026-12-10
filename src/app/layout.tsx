@@ -11,11 +11,11 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: Readonly<{ children: ReactNode }>) {
   return (
-    <html lang="en" className="dark">
-      <body className="min-h-screen bg-[#09090B] text-zinc-100 antialiased selection:bg-zinc-700 selection:text-white">
+    <html lang="en">
+      <body className="min-h-screen text-slate-900 antialiased">
         <a
           href="#main-content"
-          className="sr-only focus:not-sr-only focus:fixed focus:left-2 focus:top-2 focus:z-50 focus:border focus:border-zinc-200 focus:bg-[#09090B] focus:px-3 focus:py-1.5 focus:font-mono focus:text-xs focus:text-white"
+          className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:rounded-full focus:border focus:border-slate-300 focus:bg-white focus:px-4 focus:py-2 focus:text-xs focus:font-semibold focus:text-slate-900 focus:shadow-lg"
         >
           Skip to main content
         </a>

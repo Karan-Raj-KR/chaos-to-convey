@@ -10,7 +10,7 @@ Offline-first, adversarial multi-agent flood relief coordination system across *
 
 ## Chosen Vertical
 
-**Disaster Response & Emergency Supply-Chain Logistics** (offline-first urban flood relief coordination across **Citizen**, **Coordinator**, and **Driver** roles, with **Chennai** as the primary active city).
+**Disaster Response & Emergency Supply-Chain Logistics — *Autonomous Emergency Response & Supply Chain Logistics Swarm*** (offline-first urban flood relief coordination across **Citizen**, **Coordinator**, and **Driver** roles, with **Chennai** as the primary active city).
 
 ## The Problem
 
@@ -30,7 +30,7 @@ During urban monsoon floods (e.g., Velachery, Adyar, Saidapet, T Nagar in Chenna
 ## How the Solution Works
 
 1. **Citizen (`/` & `/track/[token]`):** Submits an emergency report via text, Web Speech mic, or audio clip (`/api/audio-triage`) in Tamil, Tanglish, or English with a landmark or optional pin. The request saves before AI runs and produces a private tracker showing plain-language states (`Received`, `Under Review`, `Awaiting Clearance/Supplies`, `Help Assigned`, `On the Way`, `Delivered`) plus allocated vs. remaining pending supplies.
-2. **Coordinator (`/coordinator`):** Views the prioritized incident queue, edits road reports (`CLEAR`, `FLOODED`, `CLOSED`, `UNKNOWN`), optionally attaches a road photo for Gemini Vision analysis, triggers the 4-agent swarm assessment (`/api/coordinator` or `/api/swarm`), and confirms dispatch (atomically reserving warehouse stock) before recording departure and delivery.
+2. **Coordinator (`/coordinator`):** Views the prioritized incident queue, edits road reports (`CLEAR`, `FLOODED`, `CLOSED`, `UNKNOWN`), optionally attaches a road photo for Gemini Vision analysis, triggers the 4-agent swarm assessment (`/api/coordinator`), and confirms dispatch (atomically reserving warehouse stock and releasing the driver SMS) before recording departure and delivery.
 3. **Driver (`/driver`):** Loads `/driver` once before entering flood dead zones, pastes the `<= 160`-char checksummed SMS dispatch string, verifies its CRC-16 integrity, and reads the readable route, priority, cargo, and hazard warning offline.
 
 ```mermaid
@@ -80,10 +80,9 @@ src/
     ├── coordinator-auth.ts            # Timing-safe access key & HMAC-SHA256 session cookies
     ├── sms-codec.ts                   # <=160-char GSM-7 encoder, decoder, CRC-16 & field inspector
     ├── chennai.ts / weather.ts / routing.ts # Chennai landmarks, Open-Meteo, OSRM routing
-    ├── google-maps.ts                 # Turn-by-turn Google Maps deep-link generator
-    ├── warehouse-store.ts / rate-limit.ts / schemas.ts / types.ts / fallbacks/swarm.ts
+    ├── demo-hubs.ts / rate-limit.ts / schemas.ts / types.ts / fallbacks/swarm.ts
 scripts/
-└── deploy-cloudrun.sh                 # 1-command Google Cloud Run deployment (with Dockerfile)
+└── deploy-cloudrun.sh                 # Synthetic exercise deployment to Cloud Run (with Dockerfile)
 tests/
 ├── incidents.test.ts                  # Citizen/Coordinator/Driver lifecycle & SQLite concurrency
 ├── swarm.test.ts                      # Validation, SMS codec, vetoes, vision, batch & rate limits
@@ -97,7 +96,7 @@ docs/
 - **Framework & Language:** Next.js `16.5.1` (App Router), React `19.3.1`, TypeScript (`strict: true`)
 - **Database & Auth:** Node built-in `node:sqlite` (WAL + `BEGIN IMMEDIATE`), HMAC-SHA256 `HttpOnly; SameSite=Strict` coordinator session cookies, SHA-256 hashed capability tokens
 - **AI, Audio & Vision:** `@google/genai`, `zod` (Gemini structured JSON, inline multimodal audio SOS transcription via `/api/audio-triage`, and road hazard photo vision via `HazardAgent`)
-- **Mapping, Navigation & Cloud:** `leaflet`, OpenStreetMap tiles, OSRM Driving API (`src/lib/routing.ts`), Google Maps turn-by-turn handoff links (`src/lib/google-maps.ts`), Open-Meteo Forecast API (`src/lib/weather.ts`), and **Google Cloud Run** (`Dockerfile`, `output: "standalone"`, `scripts/deploy-cloudrun.sh`)
+- **Mapping, Navigation & Cloud:** `leaflet`, OpenStreetMap tiles, OSRM Driving API (`src/lib/routing.ts`), Open-Meteo Forecast API (`src/lib/weather.ts`), and **Google Cloud Run** (`Dockerfile`, `output: "standalone"`, `scripts/deploy-cloudrun.sh`)
 - **Testing & Quality:** `vitest`, `@vitest/coverage-v8`, `eslint` (`eslint-config-next`)
 
 ## Setup & Commands
@@ -124,18 +123,30 @@ npm run typecheck     # TypeScript strict check
 npm run test:coverage # Vitest + V8 coverage
 npm run build         # Production build
 npm run start         # Production server
+node scripts/smoke-restart.mjs # Check the built app across a process restart
 ```
 
-## Verified Test & Smoke Results
+## Verification
 
-- **`npm run lint`:** Passed (`0` errors, `0` warnings, zero `eslint-disable` comments).
-- **`npm run typecheck`:** Passed (`tsc --noEmit`, `0` errors).
-- **`npm run test:coverage`:** `3` test files, **`26/26` tests passed** (`92.13%` statements, `93.15%` lines, `96.59%` functions across `src/lib` and `src/app/api`):
-  - [tests/incidents.test.ts](tests/incidents.test.ts) (`5/5`): Tamil numerals & Tanglish fallback parsing, capability isolation (`demoAccess` rejected on `/api/tracking`, `tracking` rejected on `/api/coordinator`), full `RECEIVED -> WAITING -> REVIEW -> ASSIGNED -> EN_ROUTE -> DELIVERED` lifecycle, idempotent concurrent retries, cross-connection SQLite stock serialization, and stale/vetoed route rejection.
-  - [tests/swarm.test.ts](tests/swarm.test.ts) (`17/17`): Zod intake/photo magic-byte validation, GSM-7 160-char SMS round-trip & 7-field anatomy inspection, CRC-16 tamper rejection, stock math, sequential 4-agent veto overrides, severe weather holds, malformed-JSON degradation, sliding-window rate limiter (`429`), Gemini Vision `photoFindings`, Gemini multimodal audio intake (`/api/audio-triage`), Google Maps handoff URLs, batch priority arbitration (`P1 > P2`), OSRM GeoJSON conversion/fallback, and `/api/weather` error degradation.
-  - [tests/api-coverage.test.ts](tests/api-coverage.test.ts) (`4/4`): Coordinator session cookie auth/logout (`GET/POST/DELETE /api/coordinator/session`), `/api/warehouse` auth & restock, `/api/swarm` `multiHub` failover (`MAA-RELIEF -> MAA-SOUTH`) + `withWarehouseLock` serialization, `/api/swarm/batch` live/demo validation, and `/api/incidents` error handling + SQLite `queueSummaries()`.
-- **`npm run build`:** Passed cleanly (`/`, `/coordinator`, `/driver`, `/track/[token]`, and all 9 API routes).
-- **Live HTTP Smoke Check (`next start`):** Verified security headers (`nosniff`, `DENY`, `no-referrer`), live Chennai Open-Meteo telemetry (`29.1°C`, `57% RH`), and the complete Stage Demo lifecycle from `POST /api/incidents` (`201`) -> concurrent `assign` (`200`/`200` idempotent) -> `depart` (`EN_ROUTE`) -> `deliver` (`DELIVERED`) with `74`-char SMS and `{ insulinPacks: 1 }` remaining pending.
+- `npx vitest run` checks stale and competing assignments, shared warehouse reads, the read-only preview and demo-only batch route, and the confirmed SMS handoff.
+- After a production build, `node scripts/smoke-restart.mjs` uses compiled route handlers in two separate Node processes. It restores the same tracking link, driver packet, and stock from an isolated SQLite file after restart, then records departure and delivery.
+- The [Chennai pitch and independent reviewer check](docs/PITCH.md) describes the two-device test and what to record.
+
+## Where to run the app
+
+Run a durable single-host installation by keeping the same private `CONVOY_DB_PATH` on persistent disk. For Docker, bind a named volume to the writable SQLite directory:
+
+```sh
+docker build -t chaos-to-convoy .
+docker run --rm --name convoy -p 127.0.0.1:8080:8080 \
+  --env-file .env.local \
+  -e CONVOY_DB_PATH=/var/lib/convoy/convoy.sqlite \
+  -v convoy-data:/var/lib/convoy chaos-to-convoy
+```
+
+Reuse `convoy-data` after stopping or replacing the container. Keep the database and WAL on the same volume. Use HTTPS for a remote live installation.
+
+`scripts/deploy-cloudrun.sh` deploys the synthetic Chennai exercise with disposable storage. That deployment accepts demo reports only and turns off live coordinator sign-in. For live public use, provision a durable transactional store.
 
 ## Security & Accessibility
 
@@ -158,5 +169,5 @@ npm run start         # Production server
 
 1. Open `http://localhost:3000/?demo=1` and click **Request Help (Launch Stage Demo)** to create an isolated Velachery Tamil SOS (`CNV-XXXXXX`).
 2. Open the **Private Status Tracker** (`/track/[token]`) in one tab and **Open Coordinator Exercise** (`/coordinator?exercise=...`) in a second tab.
-3. In Coordinator, click **Run 4-Agent Assessment** (`underpass` is vetoed, `alternate` is cleared with partial cargo and `1` insulin pack short), click **Confirm Dispatch & Reserve Stock**, copy the `74`-char SMS, and decode it offline at `/driver`.
+3. In Coordinator, click **Run 4-Agent Assessment** (`underpass` is vetoed, `alternate` is cleared with partial cargo and `1` insulin pack short), click **Confirm Dispatch & Reserve Stock**, copy the confirmed SMS, and decode it offline at `/driver`.
 4. Click **Confirm Departure** and **Record Delivery** in Coordinator and watch Citizen status advance to **On the Way** and **Delivered** while preserving the `1 Insulin pack` still pending.

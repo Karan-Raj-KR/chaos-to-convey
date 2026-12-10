@@ -6,14 +6,11 @@ import { POST as loginSession, GET as checkSession, DELETE as logoutSession } fr
 import { POST as createIncident } from "@/app/api/incidents/route";
 import { POST as postSwarm } from "@/app/api/swarm/route";
 import { POST as postSwarmBatch } from "@/app/api/swarm/batch/route";
-import { GET as getWarehouse, POST as resetWarehouse } from "@/app/api/warehouse/route";
+import { GET as getWarehouse } from "@/app/api/warehouse/route";
+import { exercise } from "@/lib/chennai";
+import { runSwarm } from "@/lib/swarm";
 import { incidentStore } from "@/lib/incident-store";
-import {
-  getAllHubInventories,
-  getInitialHubRecords,
-  resetWarehouseInventory,
-  withWarehouseLock,
-} from "@/lib/warehouse-store";
+
 
 const mockGenerateContent = vi.hoisted(() => vi.fn());
 
@@ -123,7 +120,6 @@ describe("API routes & stores coverage", () => {
   const tempDir = mkdtempSync(join(tmpdir(), "convoy-api-cov-"));
 
   beforeEach(() => {
-    resetWarehouseInventory();
     mockGenerateContent.mockReset();
     process.env.COORDINATOR_ACCESS_KEY = "chennai-ops-secret-key";
     process.env.COORDINATOR_SESSION_SECRET = "session-signing-secret-for-tests";
@@ -213,89 +209,48 @@ describe("API routes & stores coverage", () => {
     expect(logoutRes.headers.get("set-cookie")).toContain("Max-Age=0");
   });
 
-  it("handles /api/warehouse auth, reset, /api/swarm multiHub failover, and lock serialization", async () => {
+  it("reads the coordinator ledger from both live endpoints and keeps previews read-only", async () => {
     expect((await getWarehouse(new Request("http://localhost/api/warehouse"))).status).toBe(401);
-    expect((await resetWarehouse(new Request("http://localhost/api/warehouse", { method: "POST" }))).status).toBe(401);
-
-    const loginRes = await loginSession(
-      new Request("http://localhost/api/coordinator/session", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ key: "chennai-ops-secret-key" }),
-      }),
-    );
+    const loginRes = await loginSession(new Request("http://localhost/api/coordinator/session", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ key: "chennai-ops-secret-key" }),
+    }));
     const cookie = extractCookiePair(loginRes.headers.get("set-cookie"));
-
-    const initialHubs = getInitialHubRecords();
-    expect(initialHubs).toHaveLength(3);
-
-    const whRes = await getWarehouse(
-      new Request("http://localhost/api/warehouse", { headers: { cookie } }),
-    );
-    expect(whRes.status).toBe(200);
-    const whData = (await whRes.json()) as { hubId: string; stock: { insulinPacks: number }; hubs: unknown[] };
-    expect(whData.hubId).toBe("MAA-RELIEF");
-    expect(whData.hubs).toHaveLength(3);
+    const warehouse = () => getWarehouse(new Request("http://localhost/api/warehouse", { headers: { cookie } }));
+    const routes = [
+      { id: "R1", directions: "Guindy to Velachery via Main Rd", condition: "FLOODED" },
+      { id: "R2", directions: "Guindy to Velachery via OMR", condition: "CLEAR" },
+    ];
+    const preview = (multiHub = false) => postSwarm(new Request("http://localhost/api/swarm", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", cookie },
+      body: JSON.stringify({ sosText: "Velachery MRTS need insulin and boat", multiHub, routes }),
+    }));
 
     mockSwarmPipelineForChennai({ insulin: 1, routeVeto: true });
-    const firstSwarm = await postSwarm(
-      new Request("http://localhost/api/swarm", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", cookie },
-        body: JSON.stringify({
-          sosText: "Velachery MRTS need insulin and boat",
-          multiHub: true,
-          routes: [
-            { id: "R1", directions: "Guindy to Velachery via Main Rd", condition: "FLOODED" },
-            { id: "R2", directions: "Guindy to Velachery via OMR", condition: "CLEAR" },
-          ],
-        }),
-      }),
-    );
-    expect(firstSwarm.status).toBe(200);
-    const firstJson = (await firstSwarm.json()) as { decision: { hubId: string; status: string } };
-    expect(firstJson.decision.status).toBe("DISPATCH");
-    expect(firstJson.decision.hubId).toBe("MAA-RELIEF");
+    expect(await (await preview()).json()).toMatchObject({
+      decision: { status: "DISPATCH", hubId: "MAA-RELIEF", smsPacket: null },
+      allocation: { cargo: { insulinPacks: 1 } },
+    });
+    expect(await (await warehouse()).json()).toMatchObject({ stock: { insulinPacks: 1 } });
+    expect((await preview(true)).status).toBe(400);
 
-    // Second dispatch must failover insulin to MAA-SOUTH staging depot because MAA-RELIEF has 0 insulin left
-    const secondSwarm = await postSwarm(
-      new Request("http://localhost/api/swarm", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", cookie },
-        body: JSON.stringify({
-          sosText: "Second diabetic emergency near Velachery",
-          multiHub: true,
-          routes: [
-            { id: "R1", directions: "Guindy to Velachery via Main Rd", condition: "FLOODED" },
-            { id: "R2", directions: "Adyar to Velachery via OMR", condition: "CLEAR" },
-          ],
-        }),
-      }),
-    );
-    expect(secondSwarm.status).toBe(200);
-    const secondJson = (await secondSwarm.json()) as { decision: { hubId: string } };
-    expect(secondJson.decision.hubId).toBe("MAA-SOUTH");
+    const store = incidentStore();
+    const { id } = store.create({ sosText: exercise.sosText, landmark: exercise.landmark });
+    const reviewing = store.beginReview(id, { action: "assess", revision: 0, roads: exercise.roads });
+    const plan = await runSwarm({ sosText: exercise.sosText, routes: exercise.roads }, { demo: true, preview: true });
+    const assessed = store.finishReview(id, reviewing.revision, plan);
+    store.act(id, { action: "assign", revision: assessed.revision });
 
-    const resetRes = await resetWarehouse(
-      new Request("http://localhost/api/warehouse", { method: "POST", headers: { cookie } }),
-    );
-    expect(resetRes.status).toBe(200);
-    expect(getAllHubInventories()[0]?.stock.insulinPacks).toBe(1);
-
-    const order: number[] = [];
-    await Promise.all([
-      withWarehouseLock(async () => {
-        await new Promise((r) => setTimeout(r, 15));
-        order.push(1);
-      }),
-      withWarehouseLock(async () => {
-        order.push(2);
-      }),
-    ]);
-    expect(order).toEqual([1, 2]);
+    expect(await (await warehouse()).json()).toMatchObject({ stock: { insulinPacks: 0 } });
+    expect(await (await preview()).json()).toMatchObject({
+      allocation: { cargo: { insulinPacks: 0 }, shortage: { insulinPacks: 1 } },
+    });
+    expect(await (await warehouse()).json()).toMatchObject({ stock: { insulinPacks: 0 } });
   });
 
-  it("runs /api/swarm/batch for demo=1 and authenticated coordinators with validation", async () => {
+  it("keeps batch arbitration confined to the isolated simulation", async () => {
     const unauth = await postSwarmBatch(
       new Request("http://localhost/api/swarm/batch", {
         method: "POST",
@@ -347,35 +302,11 @@ describe("API routes & stores coverage", () => {
     );
     const cookie = extractCookiePair(loginRes.headers.get("set-cookie"));
 
-    mockSwarmPipelineForChennai({ insulin: 1 });
-    const liveOk = await postSwarmBatch(
-      new Request("http://localhost/api/swarm/batch", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", cookie },
-        body: JSON.stringify({
-          requests: [
-            {
-              sosText: "Velachery urgent insulin",
-              routes: [{ id: "R2", directions: "OMR alternate", condition: "CLEAR" }],
-            },
-            {
-              sosText: "Kotturpuram medical aid",
-              routes: [{ id: "R3", directions: "Anna Salai", condition: "CLEAR" }],
-            },
-          ],
-          multiHub: true,
-        }),
-      }),
-    );
-    expect(liveOk.status).toBe(200);
-    const liveBatch = (await liveOk.json()) as {
-      mode: string;
-      results: unknown[];
-      hubsAfterBatch: unknown[];
-    };
-    expect(liveBatch.mode).toBe("LIVE");
-    expect(liveBatch.results).toHaveLength(2);
-    expect(liveBatch.hubsAfterBatch).toHaveLength(3);
+    const rejected = await postSwarmBatch(new Request("http://localhost/api/swarm/batch", {
+      method: "POST", headers: { cookie },
+    }));
+    expect(rejected.status).toBe(403);
+    expect(mockGenerateContent).not.toHaveBeenCalled();
   });
 
   it("validates /api/incidents payload errors and returns queueSummaries()", async () => {

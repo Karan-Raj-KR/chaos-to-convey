@@ -1,3 +1,4 @@
+import { isDemoOnly } from "@/lib/deployment";
 import { GoogleGenAI } from "@google/genai/node";
 import { z } from "zod";
 import { privateJson, readJson } from "@/lib/http";
@@ -15,7 +16,7 @@ const ALLOWED_AUDIO_MIMES = new Set([
   "audio/mpeg",
 ]);
 
-export const audioIntakeSchema = z.strictObject({
+const audioIntakeSchema = z.strictObject({
   audioDataUrl: z
     .string()
     .max(4 * Math.ceil(MAX_AUDIO_BYTES / 3) + 64)
@@ -35,13 +36,14 @@ export const audioIntakeSchema = z.strictObject({
     }, "Expected a WebM, MP4, OGG, WAV, or MP3 audio recording up to 2 MiB."),
 });
 
-export const audioTranscriptSchema = z.strictObject({
+const audioTranscriptSchema = z.strictObject({
   transcript: z.string().min(1).max(2000),
   detectedLanguage: z.enum(["ta", "en", "tanglish"]),
   landmarkHint: z.string().max(120).nullable(),
 });
 
 export async function POST(request: Request): Promise<Response> {
+  if (isDemoOnly()) return privateJson({ error: "Use the synthetic report in this exercise." }, 403);
   if (process.env.NODE_ENV !== "test") {
     const rate = checkRateLimit(`audio:${extractClientKey(request)}`, 15, 60_000);
     if (!rate.allowed) {

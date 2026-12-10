@@ -1,6 +1,6 @@
 import { z } from "zod";
 import {
-  dispatchDecisionSchema,
+  assessmentDecisionSchema,
   languageSchema,
   photoSchema,
   prioritySchema,
@@ -115,7 +115,7 @@ export const incidentAssessmentSchema = z.object({
     shortage: suppliesSchema,
     remaining: suppliesSchema,
   }),
-  decision: dispatchDecisionSchema,
+  decision: assessmentDecisionSchema,
 });
 export type IncidentAssessment = z.infer<typeof incidentAssessmentSchema>;
 

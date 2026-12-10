@@ -1,5 +1,7 @@
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 
+import { isDemoOnly } from "./deployment";
+
 const COOKIE_NAME = "convoy_coord_session";
 const fallbackSigningSecret = randomBytes(32).toString("hex");
 
@@ -26,7 +28,7 @@ function sign(payload: string): string {
 
 export function verifyAccessKey(candidate: string): boolean {
   const expected = process.env.COORDINATOR_ACCESS_KEY?.trim();
-  if (!expected || !candidate) return false;
+  if (isDemoOnly() || !expected || !candidate) return false;
   const a = Buffer.from(candidate);
   const b = Buffer.from(expected);
   if (a.length !== b.length) return false;
@@ -46,6 +48,7 @@ export function clearSessionCookie(): string {
 }
 
 export function isCoordinator(request: Request): boolean {
+  if (isDemoOnly()) return false;
   const cookies = parseCookies(request.headers.get("cookie"));
   const raw = cookies[COOKIE_NAME];
   if (!raw) return false;

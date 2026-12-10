@@ -1,8 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { CheckCircle2, ExternalLink, TerminalSquare, WifiOff } from "lucide-react";
-import { buildGoogleMapsDirectionsUrl } from "@/lib/google-maps";
+import { CheckCircle2, TerminalSquare, WifiOff } from "lucide-react";
 import { decodeDispatchSms, inspectDispatchSms } from "@/lib/sms-codec";
 
 const SAMPLE_PACKET =
@@ -19,7 +18,6 @@ export function DriverDecoder({ initialPacket = "" }: { initialPacket?: string }
       return {
         ok: true as const,
         brief: parsed.brief,
-        route: parsed.route,
         anatomy: inspectDispatchSms(trimmed),
       };
     } catch (error) {
@@ -33,41 +31,44 @@ export function DriverDecoder({ initialPacket = "" }: { initialPacket?: string }
   return (
     <section
       aria-labelledby="driver-decoder-heading"
-      className="mx-auto flex max-w-2xl flex-col gap-4 border border-zinc-800 bg-zinc-950 p-5"
+      className="mx-auto flex max-w-2xl flex-col gap-5 rounded-3xl border border-slate-200/90 bg-white/90 p-6 shadow-[0_20px_50px_-18px_rgba(15,23,42,0.1)] backdrop-blur-md"
     >
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-800 pb-3">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200/80 pb-4">
         <div>
           <div className="flex items-center gap-2">
-            <TerminalSquare className="h-4 w-4 text-emerald-400" aria-hidden="true" />
-            <h1 id="driver-decoder-heading" className="font-mono text-lg font-bold uppercase text-white">
+            <span className="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-slate-900 text-emerald-400">
+              <TerminalSquare className="h-4 w-4" aria-hidden="true" />
+            </span>
+            <h1 id="driver-decoder-heading" className="text-lg font-bold tracking-tight text-slate-900">
               Driver Offline SMS Decoder
             </h1>
           </div>
-          <p className="mt-1 text-xs text-zinc-300">
-            Zero-internet GSM-7 packet decoder with CRC-16/CCITT-FALSE verification.
+          <p className="mt-1.5 text-xs leading-relaxed text-slate-600">
+            Load this page once before entering dead zones. Decodes the coordinator&apos;s
+            checksummed dispatch SMS without mobile internet.
           </p>
         </div>
 
-        <span className="inline-flex items-center gap-1.5 border border-emerald-500/60 bg-emerald-500/10 px-2 py-1 font-mono text-[10px] font-semibold uppercase text-emerald-300">
-          <WifiOff className="h-3 w-3" aria-hidden="true" />
-          OFFLINE READY
+        <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 font-mono text-[11px] font-semibold text-emerald-800">
+          <WifiOff className="h-3.5 w-3.5" aria-hidden="true" />
+          Offline Ready
         </span>
       </div>
 
-      <div className="flex flex-col gap-2">
+      <div className="flex flex-col gap-2.5">
         <div className="flex items-center justify-between gap-2">
           <label
             htmlFor="driver-sms-textarea"
-            className="font-mono text-xs uppercase tracking-wider text-zinc-300"
+            className="text-xs font-semibold text-slate-800"
           >
             Paste Dispatch SMS (Max 160 GSM-7 Chars)
           </label>
           <button
             type="button"
             onClick={() => setPacket(SAMPLE_PACKET)}
-            className="border border-zinc-700 bg-[#09090B] px-2 py-0.5 font-mono text-[10px] uppercase text-zinc-200 hover:border-zinc-500 focus-visible:outline-2 focus-visible:outline-white"
+            className="rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-slate-900"
           >
-            LOAD SAMPLE SMS
+            Load Sample SMS
           </button>
         </div>
 
@@ -77,19 +78,19 @@ export function DriverDecoder({ initialPacket = "" }: { initialPacket?: string }
           value={packet}
           onChange={(e) => setPacket(e.target.value)}
           placeholder="C1:..."
-          className="w-full resize-none border border-zinc-800 bg-[#09090B] p-3 font-mono text-xs text-emerald-300 placeholder:text-zinc-500 focus:border-zinc-400 focus:outline-none"
+          className="w-full resize-none rounded-2xl border border-slate-800 bg-slate-900 p-4 font-mono text-xs text-emerald-300 placeholder:text-slate-500 focus:border-slate-600 focus:outline-none"
         />
 
         <div className="flex items-center justify-between font-mono text-[11px]">
           <span
             className={
-              packet.trim().length > 160 ? "text-red-400" : "text-zinc-400"
+              packet.trim().length > 160 ? "font-semibold text-rose-600" : "text-slate-500"
             }
           >
             LENGTH: {packet.trim().length}/160 CHARS
           </span>
           {decoded?.ok ? (
-            <span className="inline-flex items-center gap-1 text-emerald-400">
+            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 font-semibold text-emerald-700">
               <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
               CRC-16 VERIFIED
             </span>
@@ -99,41 +100,28 @@ export function DriverDecoder({ initialPacket = "" }: { initialPacket?: string }
 
       {decoded ? (
         decoded.ok ? (
-          <div className="flex flex-col gap-3">
-            <div className="border border-emerald-500/60 bg-emerald-500/10 p-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <h2 className="font-mono text-[11px] font-bold uppercase tracking-wider text-emerald-300">
-                  Readable Driver Brief
-                </h2>
-                <a
-                  href={buildGoogleMapsDirectionsUrl({
-                    destinationQuery: decoded.route,
-                  })}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 border border-emerald-400/70 bg-[#09090B] px-2 py-0.5 font-mono text-[10px] uppercase text-emerald-300 hover:border-emerald-300"
-                >
-                  <ExternalLink className="h-3 w-3" aria-hidden="true" />
-                  GOOGLE MAPS (WHEN ONLINE)
-                </a>
-              </div>
-              <pre className="mt-2 whitespace-pre-wrap font-mono text-xs leading-relaxed text-zinc-100">
+          <div className="flex flex-col gap-3.5">
+            <div className="rounded-2xl border border-emerald-200 bg-emerald-50/75 p-4">
+              <h2 className="text-xs font-bold uppercase tracking-wider text-emerald-900">
+                Readable Driver Brief
+              </h2>
+              <pre className="mt-2 whitespace-pre-wrap font-mono text-xs leading-relaxed text-slate-900">
                 {decoded.brief}
               </pre>
             </div>
 
-            <div className="border border-zinc-800 bg-[#09090B] p-3">
-              <h2 className="mb-2 font-mono text-[10px] font-semibold uppercase tracking-wider text-zinc-400">
+            <div className="rounded-2xl border border-slate-200 bg-slate-50/80 p-4">
+              <h2 className="mb-2.5 text-xs font-semibold uppercase tracking-wider text-slate-600">
                 7-Field GSM-7 Packet Anatomy
               </h2>
-              <div className="grid grid-cols-2 gap-1.5 font-mono text-[10px] sm:grid-cols-4">
+              <div className="grid grid-cols-2 gap-2 font-mono text-[11px] sm:grid-cols-4">
                 {decoded.anatomy.segments.map((seg) => (
                   <div
                     key={seg.label}
-                    className="border border-zinc-800 bg-zinc-950 px-2 py-1"
+                    className="rounded-xl border border-slate-200 bg-white px-3 py-2"
                   >
-                    <span className="block text-[9px] text-zinc-400">{seg.label}</span>
-                    <span className="block truncate font-semibold text-zinc-100">
+                    <span className="block text-[10px] text-slate-500">{seg.label}</span>
+                    <span className="block truncate font-semibold text-slate-900">
                       {seg.value}
                     </span>
                   </div>
@@ -144,13 +132,13 @@ export function DriverDecoder({ initialPacket = "" }: { initialPacket?: string }
         ) : (
           <div
             role="alert"
-            className="border border-red-500/70 bg-red-500/10 p-3 font-mono text-xs text-red-300"
+            className="rounded-2xl border border-rose-200 bg-rose-50 p-4 font-mono text-xs text-rose-800"
           >
             DECODE ERROR: {decoded.error}
           </div>
         )
       ) : (
-        <div className="border border-dashed border-zinc-800 bg-[#09090B] p-4 font-mono text-xs text-zinc-400">
+        <div className="rounded-2xl border border-dashed border-slate-300 bg-slate-50/60 p-4 text-xs leading-relaxed text-slate-600">
           Paste the 160-character SMS copied from the coordinator console above to verify
           route, priority, cargo, and road hazard warnings offline.
         </div>

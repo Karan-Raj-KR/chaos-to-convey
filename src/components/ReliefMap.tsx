@@ -5,42 +5,41 @@ import L from "leaflet";
 import { useEffect, useRef } from "react";
 import { CHENNAI_LOCALITIES, cityCenter, reliefHub } from "@/lib/chennai";
 import type { Incident } from "@/lib/incidents";
-import { fetchRoadRoute, type LatLngTuple } from "@/lib/routing";
+import type { LatLngTuple } from "@/lib/routing";
 
-function buildPopupElement(title: string, lines: string[], color?: string): HTMLElement {
-  const el = document.createElement("div");
-  el.style.fontSize = "11px";
-  el.style.lineHeight = "1.45";
-  if (color) el.style.color = color;
-  const strong = document.createElement("strong");
-  strong.textContent = title;
-  el.appendChild(strong);
-  for (const line of lines) {
-    el.appendChild(document.createElement("br"));
-    el.appendChild(document.createTextNode(line));
-  }
-  return el;
+function resolveIncidentPoint(incident: Incident): LatLngTuple | null {
+  if (incident.report.pin) return [incident.report.pin.lat, incident.report.pin.lng];
+  const locality = (
+    incident.assessment?.triage.locality ||
+    incident.report.landmark ||
+    ""
+  ).toLowerCase();
+  return (
+    Object.entries(CHENNAI_LOCALITIES).find(([key]) =>
+      locality.includes(key.toLowerCase()),
+    )?.[1].point ?? null
+  );
 }
 
-function resolveIncidentPoint(incident: Incident): LatLngTuple {
-  if (incident.report.pin) {
-    return [incident.report.pin.lat, incident.report.pin.lng];
-  }
-  const locality =
-    incident.assessment?.triage.locality || incident.report.landmark || "";
-  for (const [key, item] of Object.entries(CHENNAI_LOCALITIES)) {
-    if (locality.toLowerCase().includes(key.toLowerCase())) {
-      return item.point;
-    }
-  }
-  return [12.9783, 80.2188];
+function label(text: string) {
+  const title = document.createElement("strong");
+  title.textContent = text;
+  return title;
 }
 
 export default function ReliefMap({ incident }: { incident: Incident }) {
-  const containerRef = useRef<HTMLDivElement | null>(null);
+  const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<L.Map | null>(null);
   const layersRef = useRef<L.LayerGroup | null>(null);
   const incidentRef = useRef(incident);
+
+  const { demo } = incident;
+  const roadsKey = incident.roads
+    .map((road) => `${road.id}:${road.condition}:${road.directions}`)
+    .join("|");
+  const vetoCount = incident.assessment?.vetoes.length ?? 0;
+  const decisionStatus = incident.assessment?.decision.status ?? "NONE";
+  const triageLocality = incident.assessment?.triage.locality ?? "";
 
   useEffect(() => {
     incidentRef.current = incident;
@@ -48,24 +47,23 @@ export default function ReliefMap({ incident }: { incident: Incident }) {
 
   useEffect(() => {
     const container = containerRef.current;
-    if (!container || mapRef.current) return;
+    if (!container) return;
 
     const map = L.map(container, {
       center: cityCenter,
       zoom: 12,
-      zoomControl: true,
-      attributionControl: true,
+      attributionControl: !demo,
     });
+    if (!demo) {
+      L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+        maxZoom: 19,
+        attribution: "&copy; OpenStreetMap contributors",
+        referrerPolicy: "origin",
+      }).addTo(map);
+    }
 
-    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
-      maxZoom: 19,
-      attribution: "&copy; OpenStreetMap contributors",
-    }).addTo(map);
-
-    const layers = L.layerGroup().addTo(map);
     mapRef.current = map;
-    layersRef.current = layers;
-
+    layersRef.current = L.layerGroup().addTo(map);
     const observer = new ResizeObserver(() => map.invalidateSize());
     observer.observe(container);
 
@@ -75,170 +73,136 @@ export default function ReliefMap({ incident }: { incident: Incident }) {
       mapRef.current = null;
       layersRef.current = null;
     };
-  }, []);
-
-  const roadsSignature = incident.roads
-    .map((r) => `${r.id}:${r.condition}`)
-    .join("|");
-  const vetoesCount = incident.assessment?.vetoes.length ?? 0;
-  const decisionStatus = incident.assessment?.decision.status ?? null;
-  const triageLocality = incident.assessment?.triage.locality ?? null;
+  }, [demo]);
 
   useEffect(() => {
+    const currentIncident = incidentRef.current;
     const map = mapRef.current;
     const layers = layersRef.current;
     if (!map || !layers) return;
+    layers.clearLayers();
 
-    let cancelled = false;
+    const hub = reliefHub.point;
+    L.circleMarker(hub, {
+      radius: 9,
+      color: "#ffffff",
+      weight: 3,
+      fillOpacity: 1,
+      fillColor: "#0f172a",
+    })
+      .addTo(layers)
+      .bindPopup(label(`${reliefHub.name} (Primary Hub)`));
 
-    const draw = async () => {
-      const current = incidentRef.current;
-      const target = resolveIncidentPoint(current);
-      const hubPoint = reliefHub.point;
-      const midVeto: LatLngTuple = [
-        (hubPoint[0] + target[0]) / 2 - 0.004,
-        (hubPoint[1] + target[1]) / 2 - 0.004,
-      ];
-      const midClear: LatLngTuple = [
-        (hubPoint[0] + target[0]) / 2 + 0.005,
-        (hubPoint[1] + target[1]) / 2 + 0.006,
-      ];
+    const point = resolveIncidentPoint(currentIncident);
+    if (!point) {
+      map.setView(hub, 12);
+      return;
+    }
 
-      const hasVeto =
-        vetoesCount > 0 ||
-        current.roads.some((r) => r.condition !== "CLEAR");
-      const hasCleared =
-        decisionStatus === "DISPATCH" ||
-        current.roads.some((r) => r.condition === "CLEAR");
+    const hasHazard =
+      currentIncident.roads.some((r) => r.condition !== "CLEAR") ||
+      (currentIncident.assessment?.vetoes.length ?? 0) > 0;
 
-      const [clearRoute, vetoRoute] = await Promise.all([
-        hasCleared && !current.demo
-          ? fetchRoadRoute([hubPoint, midClear, target], [hubPoint, midClear, target])
-          : Promise.resolve(
-              hasCleared
-                ? {
-                    coordinates: [hubPoint, midClear, target],
-                    distanceKm: 5.4,
-                    durationMin: 16,
-                    source: "FALLBACK" as const,
-                  }
-                : null,
+    // WeatherSwim-inspired translucent flood risk contour rings around the incident pin
+    const bands = hasHazard
+      ? [
+          { radius: 2200, color: "#10b981", fillOpacity: 0.08 },
+          { radius: 1350, color: "#f59e0b", fillOpacity: 0.13 },
+          { radius: 680, color: "#ef4444", fillOpacity: 0.18 },
+        ]
+      : [
+          { radius: 1700, color: "#0ea5e9", fillOpacity: 0.09 },
+          { radius: 800, color: "#10b981", fillOpacity: 0.14 },
+        ];
+    for (const band of bands) {
+      L.circle(point, {
+        radius: band.radius,
+        color: band.color,
+        weight: 1,
+        opacity: 0.38,
+        fillColor: band.color,
+        fillOpacity: band.fillOpacity,
+      }).addTo(layers);
+    }
+
+    const name =
+      currentIncident.report.landmark ||
+      currentIncident.assessment?.triage.locality ||
+      "Reported location";
+    const precision = currentIncident.report.pin ? "Reported pin" : "Approximate locality";
+    L.circleMarker(point, {
+      radius: 9,
+      color: "#ffffff",
+      weight: 3,
+      fillOpacity: 1,
+      fillColor: hasHazard ? "#ef4444" : "#d97706",
+    })
+      .addTo(layers)
+      .bindPopup(label(`${precision} · ${name}`));
+
+    if (currentIncident.demo) {
+      const middle = [(hub[0] + point[0]) / 2, (hub[1] + point[1]) / 2] as const;
+      for (const road of currentIncident.roads) {
+        const vetoed =
+          road.condition !== "CLEAR" ||
+          Boolean(
+            currentIncident.assessment?.vetoes.some(
+              ({ routeId }) => routeId === road.id,
             ),
-        hasVeto && !current.demo
-          ? fetchRoadRoute([hubPoint, midVeto, target], [hubPoint, midVeto, target])
-          : Promise.resolve(
-              hasVeto
-                ? {
-                    coordinates: [hubPoint, midVeto, target],
-                    distanceKm: 4.8,
-                    durationMin: 14,
-                    source: "FALLBACK" as const,
-                  }
-                : null,
-            ),
-      ]);
-
-      if (cancelled) return;
-      layers.clearLayers();
-
-      const hubMarker = L.circleMarker(hubPoint, {
-        radius: 8,
-        color: "#FAFAFA",
-        weight: 2.5,
-        fillColor: "#09090B",
-        fillOpacity: 1,
-      });
-      hubMarker.bindPopup(
-        buildPopupElement(`${reliefHub.id} // ${reliefHub.name}`, [
-          `${hubPoint[0].toFixed(4)}°N, ${hubPoint[1].toFixed(4)}°E`,
-        ]),
-      );
-      hubMarker.addTo(layers);
-
-      if (vetoRoute) {
-        const vetoReasons =
-          current.assessment?.vetoes.map((v) => `${v.routeId}: ${v.reason}`).join(" | ") ||
-          "Flooded or unverified corridor";
-        const vetoLine = L.polyline(vetoRoute.coordinates, {
-          color: "#EF4444",
-          weight: 3,
-          opacity: 0.85,
-          dashArray: "7 6",
-        });
-        vetoLine.bindPopup(
-          buildPopupElement(
-            current.demo ? "SIMULATED DEMO VETOED ROAD" : "VETOED CORRIDOR",
-            [vetoReasons],
-            "#FCA5A5",
-          ),
-        );
-        vetoLine.addTo(layers);
+          );
+        const offset = vetoed ? -0.004 : 0.005;
+        L.polyline([hub, [middle[0] + offset, middle[1] + offset], point], {
+          color: vetoed ? "#ef4444" : "#059669",
+          weight: vetoed ? 3 : 4,
+          dashArray: vetoed ? "7 6" : undefined,
+        })
+          .addTo(layers)
+          .bindPopup(label(`Simulated road · ${road.directions}`));
       }
+    }
 
-      if (clearRoute) {
-        const isDispatched = current.assessment?.decision.status === "DISPATCH";
-        const clearLine = L.polyline(clearRoute.coordinates, {
-          color: isDispatched ? "#10B981" : "#A1A1AA",
-          weight: isDispatched ? 3.5 : 2.5,
-          opacity: 0.95,
-        });
-        clearLine.bindPopup(
-          buildPopupElement(
-            current.demo
-              ? "SIMULATED DEMO ALTERNATE (SCHEMATIC)"
-              : `CLEARED ROUTE (${clearRoute.source})`,
-            [`${clearRoute.distanceKm} km · ~${clearRoute.durationMin} min`],
-            isDispatched ? "#6EE7B7" : undefined,
-          ),
-        );
-        clearLine.addTo(layers);
-      }
-
-      const targetMarker = L.circleMarker(target, {
-        radius: 8,
-        color: current.status === "ASSIGNED" || current.status === "EN_ROUTE" || current.status === "DELIVERED" ? "#10B981" : "#F59E0B",
-        weight: 2.5,
-        fillColor: "#09090B",
-        fillOpacity: 0.9,
-      });
-      targetMarker.bindPopup(
-        buildPopupElement(
-          `TARGET // ${current.report.landmark || "Reported Pin"}`,
-          [
-            `${target[0].toFixed(4)}°N, ${target[1].toFixed(4)}°E`,
-            `Status: ${current.status}`,
-          ],
-        ),
-      );
-      targetMarker.addTo(layers);
-
-      const bounds = L.latLngBounds([hubPoint, target]);
-      map.fitBounds(bounds.pad(0.28), { maxZoom: 13, animate: false });
-    };
-
-    void draw();
-    return () => {
-      cancelled = true;
-    };
-  }, [incident.id, incident.revision, incident.status, roadsSignature, vetoesCount, decisionStatus, triageLocality]);
+    map.fitBounds(L.latLngBounds([hub, point]).pad(0.28), {
+      maxZoom: 13,
+      animate: false,
+    });
+  }, [
+    incident.id,
+    incident.revision,
+    incident.status,
+    roadsKey,
+    vetoCount,
+    decisionStatus,
+    triageLocality,
+  ]);
 
   return (
-    <div className="relative h-[300px] w-full border border-zinc-800 bg-[#09090B]">
-      {/* Subtle tactical grid fallback visible if offline tiles do not load */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 bg-[linear-gradient(to_right,#18181b_1px,transparent_1px),linear-gradient(to_bottom,#18181b_1px,transparent_1px)] bg-[size:28px_28px]"
-      />
+    <figure className="overflow-hidden rounded-3xl border border-slate-200/90 bg-white/90 shadow-[0_14px_34px_-16px_rgba(15,23,42,0.12)]">
       <div
         ref={containerRef}
-        aria-label="Chennai relief hub and incident route map"
-        className="relative z-10 h-full w-full"
+        aria-label="Chennai relief hub and incident location"
+        className="relative z-10 h-[310px] w-full bg-[#e9eff5] bg-[linear-gradient(to_right,rgba(148,163,184,0.22)_1px,transparent_1px),linear-gradient(to_bottom,rgba(148,163,184,0.22)_1px,transparent_1px)] bg-[size:28px_28px]"
       />
-      {incident.demo ? (
-        <span className="pointer-events-none absolute left-2.5 top-2.5 z-[400] border border-amber-500/70 bg-zinc-950/95 px-2 py-0.5 font-mono text-[10px] font-semibold uppercase text-amber-300">
-          SIMULATED DEMO ROAD DATA (SCHEMATIC)
+      <figcaption className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200/80 bg-white/95 px-4 py-2.5 text-xs text-slate-600">
+        <span>
+          {demo
+            ? "Simulated offline vector grid & flood contour bands."
+            : "Live OpenStreetMap Chennai streets & incident contour overlay."}
         </span>
-      ) : null}
-    </div>
+        <span className="flex flex-wrap items-center gap-3 font-mono text-[11px]">
+          <span className="inline-flex items-center gap-1.5">
+            <span className="h-2.5 w-2.5 rounded-full bg-slate-900" aria-hidden="true" />
+            Hub
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="h-2.5 w-2.5 rounded-full bg-emerald-600" aria-hidden="true" />
+            Cleared
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="h-2.5 w-2.5 rounded-full bg-rose-500" aria-hidden="true" />
+            Vetoed
+          </span>
+        </span>
+      </figcaption>
+    </figure>
   );
 }

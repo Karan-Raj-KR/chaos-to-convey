@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
-import { ShieldAlert } from "lucide-react";
+import { ShieldCheck } from "lucide-react";
 
 export function ConvoyShell({
   children,
@@ -15,40 +15,43 @@ export function ConvoyShell({
   const pathname = usePathname();
 
   const navItems = [
-    { href: demo ? "/?demo=1" : "/", match: "/", label: "CITIZEN" },
-    { href: "/coordinator", match: "/coordinator", label: "COORDINATOR" },
-    { href: "/driver", match: "/driver", label: "DRIVER SMS" },
+    { href: demo ? "/?demo=1" : "/", match: "/", label: "Citizen Intake" },
+    { href: "/coordinator", match: "/coordinator", label: "Coordinator" },
+    { href: "/driver", match: "/driver", label: "Driver SMS" },
   ];
 
   return (
-    <div className="min-h-screen bg-[#09090B] text-zinc-100">
-      <header className="sticky top-0 z-30 border-b border-zinc-800 bg-zinc-950/95 backdrop-blur-md">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-2.5">
-          <div className="flex items-center gap-2.5">
+    <div className="min-h-screen text-slate-900">
+      <header className="sticky top-0 z-30 border-b border-slate-200/80 bg-white/80 backdrop-blur-md">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
+          <div className="flex items-center gap-3">
             <span
               aria-hidden="true"
-              className="inline-flex h-7 w-7 items-center justify-center border border-zinc-700 bg-[#09090B] text-zinc-100"
+              className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-slate-900 text-emerald-400 shadow-sm"
             >
-              <ShieldAlert className="h-4 w-4" />
+              <ShieldCheck className="h-4.5 w-4.5" />
             </span>
             <div>
-              <div className="flex items-center gap-2">
-                <span className="font-mono text-xs font-bold uppercase tracking-[0.16em] text-white sm:text-sm">
-                  CHAOS-TO-CONVOY
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-sm font-bold tracking-tight text-slate-900 sm:text-base">
+                  Chaos-to-Convoy
                 </span>
-                <span className="border border-zinc-800 bg-[#09090B] px-1.5 py-0.5 font-mono text-[10px] uppercase text-zinc-300">
-                  CHENNAI // MAA-RELIEF
+                <span className="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 font-mono text-[11px] font-medium text-slate-600">
+                  Chennai · MAA-RELIEF
                 </span>
                 {demo ? (
-                  <span className="border border-amber-500/70 bg-amber-500/15 px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase text-amber-400">
-                    STAGE DEMO
+                  <span className="rounded-full border border-amber-300 bg-amber-50 px-2.5 py-0.5 font-mono text-[11px] font-semibold text-amber-800">
+                    Stage Demo
                   </span>
                 ) : null}
               </div>
             </div>
           </div>
 
-          <nav aria-label="Primary role navigation" className="flex items-center gap-1.5 font-mono text-[11px]">
+          <nav
+            aria-label="Primary role navigation"
+            className="flex items-center gap-1 rounded-full border border-slate-200/90 bg-slate-100/80 p-1 shadow-inner"
+          >
             {navItems.map((item) => {
               const active =
                 item.match === "/"
@@ -58,10 +61,10 @@ export function ConvoyShell({
                 <Link
                   key={item.match}
                   href={item.href}
-                  className={`border px-2.5 py-1 uppercase tracking-wider transition-colors focus-visible:outline-2 focus-visible:outline-white ${
+                  className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition-all focus-visible:outline-2 focus-visible:outline-slate-900 ${
                     active
-                      ? "border-zinc-200 bg-zinc-100 font-bold text-black"
-                      : "border-zinc-800 bg-[#09090B] text-zinc-300 hover:border-zinc-600 hover:text-white"
+                      ? "bg-slate-900 text-white shadow-sm"
+                      : "text-slate-600 hover:bg-white/70 hover:text-slate-900"
                   }`}
                 >
                   {item.label}
@@ -72,7 +75,7 @@ export function ConvoyShell({
         </div>
       </header>
 
-      <main id="main-content" className="mx-auto max-w-7xl px-4 py-5">
+      <main id="main-content" className="mx-auto max-w-7xl px-4 py-6 sm:px-6">
         {children}
       </main>
     </div>

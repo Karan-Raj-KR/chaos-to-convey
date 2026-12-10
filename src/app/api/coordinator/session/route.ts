@@ -1,3 +1,4 @@
+import { isDemoOnly } from "@/lib/deployment";
 import { z } from "zod";
 import {
   clearSessionCookie,
@@ -20,6 +21,7 @@ export async function GET(request: Request): Promise<Response> {
 }
 
 export async function POST(request: Request): Promise<Response> {
+  if (isDemoOnly()) return privateJson({ error: "Open a demo exercise from Request Help." }, 403);
   if (process.env.NODE_ENV !== "test") {
     const rate = checkRateLimit(`login:${extractClientKey(request)}`, 10, 60_000);
     if (!rate.allowed) {

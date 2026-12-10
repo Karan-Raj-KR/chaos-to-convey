@@ -193,10 +193,10 @@ export function VoiceIntakeControls({
         onClick={toggleMic}
         disabled={!speechSupported && !isListening}
         aria-label={isListening ? "Stop voice dictation" : "Dictate SOS via microphone"}
-        className={`inline-flex items-center gap-1.5 border px-2.5 py-1 font-mono text-[11px] uppercase transition-colors focus-visible:outline-2 focus-visible:outline-white disabled:opacity-40 ${
+        className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-slate-900 disabled:opacity-45 ${
           isListening
-            ? "border-red-500 bg-red-500/15 text-red-400"
-            : "border-zinc-700 bg-zinc-900 text-zinc-200 hover:border-zinc-500"
+            ? "border-rose-300 bg-rose-50 text-rose-700"
+            : "border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50"
         }`}
       >
         {isListening ? (
@@ -204,7 +204,7 @@ export function VoiceIntakeControls({
         ) : (
           <Mic className="h-3.5 w-3.5" aria-hidden="true" />
         )}
-        {isListening ? "STOP MIC" : "VOICE INPUT"}
+        {isListening ? "Stop Mic" : "Voice Input"}
       </button>
 
       <button
@@ -216,22 +216,22 @@ export function VoiceIntakeControls({
             ? "Stop audio note and transcribe with Gemini"
             : "Record audio note for Gemini multimodal transcription"
         }
-        className={`inline-flex items-center gap-1.5 border px-2.5 py-1 font-mono text-[11px] uppercase transition-colors focus-visible:outline-2 focus-visible:outline-white disabled:opacity-40 ${
+        className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-slate-900 disabled:opacity-45 ${
           isRecordingAudio
-            ? "border-red-500 bg-red-500/15 text-red-400"
-            : "border-zinc-700 bg-zinc-900 text-zinc-200 hover:border-zinc-500"
+            ? "border-rose-300 bg-rose-50 text-rose-700"
+            : "border-sky-200 bg-sky-50/70 text-sky-900 hover:bg-sky-100/80"
         }`}
       >
         <Radio className="h-3.5 w-3.5" aria-hidden="true" />
         {isRecordingAudio
-          ? "STOP & TRANSCRIBE"
+          ? "Stop & Transcribe"
           : isTranscribingAudio
-            ? "GEMINI AUDIO..."
-            : "GEMINI AUDIO"}
+            ? "Gemini Transcribing..."
+            : "Gemini Audio"}
       </button>
 
       {micNote ? (
-        <span aria-live="polite" className="font-mono text-[11px] text-zinc-300">
+        <span aria-live="polite" className="text-xs font-medium text-slate-600">
           {micNote}
         </span>
       ) : null}

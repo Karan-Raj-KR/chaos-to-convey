@@ -1,3 +1,4 @@
+import { isDemoOnly } from "@/lib/deployment";
 import { BadRequest, privateJson, readJson } from "@/lib/http";
 import { incidentCreateSchema } from "@/lib/incidents";
 import { incidentStore } from "@/lib/incident-store";
@@ -28,6 +29,9 @@ export async function POST(request: Request): Promise<Response> {
       );
     }
 
+    if (isDemoOnly() && !("demo" in parsed.data)) {
+      return privateJson({ error: "This server runs the synthetic exercise only." }, 403);
+    }
     const created = incidentStore().create(parsed.data);
     return privateJson(
       {

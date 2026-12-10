@@ -86,7 +86,7 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   try {
     const exercise = authorize(request);
-    const parsed = actionBody.safeParse(await readJson(request));
+    const parsed = actionBody.safeParse(await readJson(request, 3 * 1024 * 1024));
     if (!parsed.success) {
       return privateJson(
         { error: parsed.error.issues[0]?.message ?? "Invalid coordinator action." },
@@ -122,6 +122,7 @@ export async function POST(request: Request) {
       },
       {
         demo: reviewing.demo,
+        preview: true,
         city: "Chennai",
         warehouse: store.warehouse(reviewing.demo ? id : "live"),
         triage: operation.correction,

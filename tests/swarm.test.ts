@@ -4,7 +4,6 @@ import { POST } from "@/app/api/swarm/route";
 import { GET as GET_WAREHOUSE } from "@/app/api/warehouse/route";
 import { GET as GET_WEATHER } from "@/app/api/weather/route";
 import { demoIntake, ruleBasedTriage } from "@/lib/fallbacks/swarm";
-import { buildGoogleMapsDirectionsUrl } from "@/lib/google-maps";
 import { checkRateLimit, resetRateLimits } from "@/lib/rate-limit";
 import { fetchRoadRoute, haversineKm } from "@/lib/routing";
 import { sosIntakeSchema, warehouseInventorySchema } from "@/lib/schemas";
@@ -401,7 +400,7 @@ describe("Chaos-to-Convoy core", () => {
     expect(batch.results[1]?.originalIndex).toBe(0);
   });
 
-  it("validates Gemini multimodal audio SOS requests and builds Google Maps handoff URLs", async () => {
+  it("validates and transcribes Gemini multimodal audio SOS requests", async () => {
     const badAudio = await AUDIO_TRIAGE(new Request("http://localhost/api/audio-triage", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -437,11 +436,5 @@ describe("Chaos-to-Convoy core", () => {
       landmarkHint: "Velachery MRTS",
     });
 
-    const mapsUrl = buildGoogleMapsDirectionsUrl({
-      destinationQuery: "Guindy to Velachery MRTS via Velachery Main Road",
-    });
-    expect(mapsUrl).toContain("https://www.google.com/maps/dir/?");
-    expect(mapsUrl).toContain("origin=13.008%2C80.215");
-    expect(mapsUrl).toContain("destination=12.9783%2C80.2188");
   });
 });

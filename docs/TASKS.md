@@ -44,3 +44,13 @@
 - [x] Harden security headers (`next.config.ts`), rate limiting (`src/lib/rate-limit.ts`), XSS-safe Leaflet popups, and batch priority arbitration (`runSwarmBatch`)
 - [x] Benchmark hardening: extract `VoiceIntakeControls` & `RoadReportEditor`, remove all `eslint-disable`, tighten production CSP/HSTS, add SQLite `queueSummaries()`, fix `h1->h2->h3` hierarchy + 1-click `/coordinator` demo launch, and reach `26/26` passing tests (`92.13%` stmt / `93.15%` line V8 coverage)
 - [ ] Verify browser interaction visually in Chrome (blocked locally by macOS `DevToolsActivePort` `EPERM`) and deploy live URL with billed `GEMINI_API_KEY`
+
+## Dispatch reliability and reviewer evidence
+
+- [x] Use the coordinator's SQLite ledger for every live warehouse read. Keep standalone assessments read-only and multi-hub arbitration synthetic.
+- [x] Invalidate the previous proposal at reassessment. Block held and stale assignments, release the driver packet in the reservation transaction, and remove directions that can diverge from the confirmed road.
+- [x] Provide persistent single-host Docker storage and restrict the disposable Cloud Run launcher to synthetic exercises.
+- [x] Run the two-process restart smoke, 28 Vitest checks, TypeScript, ESLint, and the webpack production build.
+- [x] Replace the Bengaluru pitch with the Chennai three-role walkthrough and an independent reviewer script.
+- [x] Redesign frontend UI to a daylight frosted-glass spatial layout (`WeatherSwim`-inspired pill nav, daylight OSM map + flood hazard contour rings, crisp slate/emerald/amber/rose contrast across Citizen, Coordinator, Tracking, and Driver views).
+- [ ] Record an unbriefed participant's two-device walkthrough and offline phone handoff. Browser access was unavailable in this session.

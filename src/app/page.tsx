@@ -1,3 +1,4 @@
+import { isDemoOnly } from "@/lib/deployment";
 import { CitizenIntake } from "@/components/CitizenIntake";
 import { ConvoyShell } from "@/components/ConvoyShell";
 
@@ -6,7 +7,7 @@ export default async function HomePage({
 }: {
   searchParams: Promise<{ demo?: string }>;
 }) {
-  const demo = (await searchParams).demo === "1";
+  const demo = (await searchParams).demo === "1" || isDemoOnly();
   return (
     <ConvoyShell demo={demo}>
       <CitizenIntake demo={demo} />

@@ -8,7 +8,7 @@ const cspDirectives = [
     ? "script-src 'self' 'unsafe-inline'"
     : "script-src 'self' 'unsafe-inline' 'unsafe-eval'",
   "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data: blob: https://*.tile.openstreetmap.org",
+  "img-src 'self' data: blob: https://tile.openstreetmap.org",
   "connect-src 'self' https://router.project-osrm.org https://api.open-meteo.com",
   "font-src 'self' data:",
   "object-src 'none'",

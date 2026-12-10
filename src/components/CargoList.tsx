@@ -15,24 +15,25 @@ export function CargoList({
   );
 
   if (entries.length === 0) {
-    return <p className="font-mono text-xs text-zinc-400">None</p>;
+    return <p className="text-xs font-medium text-slate-500">None</p>;
   }
 
   const badgeTone =
     tone === "assigned"
-      ? "border-emerald-500/60 bg-emerald-500/10 text-emerald-300"
+      ? "border-emerald-200 bg-emerald-50 text-emerald-900"
       : tone === "pending"
-        ? "border-amber-500/60 bg-amber-500/10 text-amber-300"
-        : "border-zinc-700 bg-zinc-950 text-zinc-200";
+        ? "border-amber-200 bg-amber-50 text-amber-900"
+        : "border-slate-200 bg-slate-50 text-slate-800";
 
   return (
     <ul className="flex flex-wrap gap-2">
       {entries.map((key) => (
         <li
           key={key}
-          className={`border px-2.5 py-1 font-mono text-xs ${badgeTone}`}
+          className={`rounded-full border px-3 py-1 text-xs font-medium ${badgeTone}`}
         >
-          <span className="font-bold">{supplies[key]}</span> {supplyLabels[key]}
+          <span className="font-mono font-bold tabular-nums">{supplies[key]}</span>{" "}
+          {supplyLabels[key]}
         </li>
       ))}
     </ul>

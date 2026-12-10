@@ -1,3 +1,4 @@
+import { isDemoOnly } from "@/lib/deployment";
 import { privateJson } from "@/lib/http";
 import { tokenSchema } from "@/lib/incidents";
 import { incidentStore } from "@/lib/incident-store";
@@ -15,7 +16,7 @@ export async function GET(
   }
 
   const view = incidentStore().trackingView(token);
-  if (!view) {
+  if (!view || (isDemoOnly() && !view.demo)) {
     return privateJson({ error: "Tracking link not found." }, 404);
   }
 
