@@ -2,6 +2,7 @@ import { z } from "zod";
 import { cityCenter } from "./chennai";
 import { currentWeatherSchema } from "./schemas";
 import type { WeatherSnapshot } from "./types";
+import { errorName } from "@/lib/errors";
 
 const forecastSchema = z.object({
   current: currentWeatherSchema.extend({
@@ -41,7 +42,7 @@ async function fetchWeather(
   } catch (error) {
     console.warn(
       `${city} weather unavailable`,
-      error instanceof Error ? error.name : "UnknownError",
+      errorName(error),
     );
     return { source: "UNAVAILABLE" };
   }

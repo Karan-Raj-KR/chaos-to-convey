@@ -4,6 +4,7 @@ import { BadRequest, privateJson, readJson } from "@/lib/http";
 import { rateLimit } from "@/lib/rate-limit";
 import { batchSosIntakeSchema } from "@/lib/schemas";
 import { runSwarmBatch } from "@/lib/swarm";
+import { errorName } from "@/lib/errors";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -30,7 +31,7 @@ export async function POST(request: Request): Promise<Response> {
     return privateJson({ mode: "DEMO", ...batch });
   } catch (error) {
     if (error instanceof BadRequest) return privateJson({ error: error.message }, error.status);
-    console.error("Batch exercise failed", error instanceof Error ? error.name : "UnknownError");
+    console.error("Batch exercise failed", errorName(error));
     return privateJson({ error: "Could not run the exercise. Try again." }, 503);
   }
 }

@@ -3,6 +3,7 @@ import { geminiClient, generateStructured } from "@/lib/gemini";
 import { z } from "zod";
 import { BadRequest, privateJson, readJson } from "@/lib/http";
 import { rateLimit } from "@/lib/rate-limit";
+import { errorName } from "@/lib/errors";
 
 export const runtime = "nodejs";
 export const maxDuration = 30;
@@ -61,7 +62,7 @@ export async function POST(request: Request): Promise<Response> {
   } catch (error) {
     console.warn(
       "Gemini audio transcription unavailable",
-      error instanceof Error ? error.name : "UnknownError",
+      errorName(error),
     );
     return privateJson(
       {

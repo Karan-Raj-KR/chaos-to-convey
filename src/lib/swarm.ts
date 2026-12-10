@@ -32,6 +32,7 @@ import type {
   WeatherSnapshot,
 } from "./types";
 import { fetchBengaluruWeather, fetchChennaiWeather } from "./weather";
+import { errorName } from "@/lib/errors";
 
 export const chennaiWarehouse = {
   hubId: reliefHub.id,
@@ -165,7 +166,7 @@ function geminiAgent(demo: boolean): RunAgent {
         [{ text: JSON.stringify(evidence) }, ...attachments], timeout,
       );
     } catch (error) {
-      console.warn(`${agent} fell back to deterministic rules`, error instanceof Error ? error.name : "UnknownError");
+      console.warn(`${agent} fell back to deterministic rules`, errorName(error));
       return undefined;
     }
   };

@@ -5,6 +5,7 @@ import { IncidentConflict, incidentStore } from "@/lib/incident-store";
 import { operatorActionSchema, referenceFor, tokenSchema, type Incident } from "@/lib/incidents";
 import { sosIntakeSchema } from "@/lib/schemas";
 import { runSwarm } from "@/lib/swarm";
+import { errorName } from "@/lib/errors";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -45,7 +46,7 @@ const actionBody = z.strictObject({
 function failure(error: unknown) {
   if (error instanceof BadRequest) return privateJson({ error: error.message }, error.status);
   if (error instanceof IncidentConflict) return privateJson({ error: error.message }, 409);
-  console.error("Coordinator request failed", error instanceof Error ? error.name : "UnknownError");
+  console.error("Coordinator request failed", errorName(error));
   return privateJson(
     { error: "The console could not complete this action. Refresh and try again." },
     503,

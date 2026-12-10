@@ -3,6 +3,7 @@ import { BadRequest, privateJson, readJson } from "@/lib/http";
 import { incidentCreateSchema } from "@/lib/incidents";
 import { incidentStore } from "@/lib/incident-store";
 import { rateLimit } from "@/lib/rate-limit";
+import { errorName } from "@/lib/errors";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -40,7 +41,7 @@ export async function POST(request: Request): Promise<Response> {
     }
     console.error(
       "Incident intake failed",
-      error instanceof Error ? error.name : "UnknownError",
+      errorName(error),
     );
     return privateJson({ error: "Could not save your request." }, 503);
   }

@@ -5,6 +5,7 @@ import { incidentStore } from "@/lib/incident-store";
 import { rateLimit } from "@/lib/rate-limit";
 import { sosIntakeSchema } from "@/lib/schemas";
 import { chennaiWarehouse, runSwarm } from "@/lib/swarm";
+import { errorName } from "@/lib/errors";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -33,7 +34,7 @@ export async function POST(request: Request): Promise<Response> {
     return privateJson(await runSwarm(intake.data, { demo, warehouse, preview: !demo }));
   } catch (error) {
     if (error instanceof BadRequest) return privateJson({ error: error.message }, error.status);
-    console.error("Swarm preview failed", error instanceof Error ? error.name : "UnknownError");
+    console.error("Swarm preview failed", errorName(error));
     return privateJson({ error: "Could not assess the request. Try again." }, 503);
   }
 }
