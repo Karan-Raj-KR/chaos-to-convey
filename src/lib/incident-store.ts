@@ -1,5 +1,6 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { mkdirSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { exercise, initialStock, reliefHub } from "./chennai";
@@ -553,8 +554,13 @@ export function createIncidentStore(dbPath: string): IncidentStore {
 let cachedStore: { path: string; store: IncidentStore } | null = null;
 
 export function incidentStore(): IncidentStore {
+  const ephemeralRuntime =
+    Boolean(process.env.VERCEL) || Boolean(process.env.K_SERVICE);
   const configuredPath =
-    process.env.CONVOY_DB_PATH?.trim() || join(process.cwd(), ".data", "convoy.sqlite");
+    process.env.CONVOY_DB_PATH?.trim() ||
+    (ephemeralRuntime
+      ? join(tmpdir(), "convoy.sqlite")
+      : join(process.cwd(), ".data", "convoy.sqlite"));
   if (cachedStore && cachedStore.path === configuredPath) {
     return cachedStore.store;
   }
