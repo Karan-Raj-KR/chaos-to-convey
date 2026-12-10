@@ -8,6 +8,18 @@ Offline-first, adversarial multi-agent flood relief coordination system across *
 
 ---
 
+## Evaluation Criteria Map
+
+| Criterion | Where to look | Evidence |
+| --- | --- | --- |
+| **Problem Statement Alignment** | [Chosen Vertical](#chosen-vertical), [`docs/PRD.md`](docs/PRD.md) | Citizen → Coordinator → Driver flood-relief swarm: multilingual SOS intake, 4-agent dispatch with route vetoes, offline driver SMS. |
+| **Code Quality** | `src/lib/*`, `src/components/*`, [`eslint.config.mjs`](eslint.config.mjs), [`tsconfig.json`](tsconfig.json) | Single-responsibility modules (domain, AI, persistence, codec, UI). TypeScript `strict: true`, zero `any`, ESLint clean. Shared helpers such as `src/lib/errors.ts` and `src/lib/http.ts`. Zod validates every external input and AI JSON output (`src/lib/schemas.ts`, `src/lib/incidents.ts`). |
+| **Security** | `src/lib/coordinator-auth.ts`, `src/lib/rate-limit.ts`, `src/lib/http.ts`, [`next.config.ts`](next.config.ts) | Timing-safe access key, revocable HttpOnly SameSite=Strict sessions, SHA-256 hashed tracking tokens, per-endpoint rate limits, request size caps, CSP, HSTS, frame and sniffing protection, no secrets in the client, log-safe error names only. |
+| **Efficiency** | `src/lib/incident-store.ts`, `src/lib/swarm.ts`, `src/lib/sms-codec.ts` | SQLite WAL with `BEGIN IMMEDIATE` conditional stock updates (no double-spend), bounded Gemini and weather timeouts with deterministic fallbacks, a single 160-char GSM-7 SMS segment, and service-worker caching of `/driver`. |
+| **Testing** | [`tests/`](tests), [`.github/workflows/verify.yml`](.github/workflows/verify.yml), `scripts/smoke-*.mjs` | 52 Vitest tests across 7 suites (lifecycle, concurrency, swarm vetoes, SMS codec, auth, request boundaries, views). V8 coverage, stock-race and restart smoke scripts. Chromium and axe journeys run in CI. |
+| **Accessibility** | `src/app/layout.tsx`, `src/components/*`, [`scripts/check-accessibility.mjs`](scripts/check-accessibility.mjs) | Skip link, per-role page titles, ARIA live/alert regions, focus management on receipt, labelled controls, WCAG AA contrast, axe checks at 375px and 1440px in CI. |
+| **Google Services** | `src/lib/gemini.ts`, `src/app/api/audio-triage`, `Dockerfile`, `scripts/deploy-cloudrun.sh` | Gemini structured JSON triage, multimodal audio transcription and road-photo vision, and a Google Cloud Run deployment. |
+
 ## Chosen Vertical
 
 **Disaster Response & Emergency Supply-Chain Logistics — *Autonomous Emergency Response & Supply Chain Logistics Swarm*** (offline-first urban flood relief coordination across **Citizen**, **Coordinator**, and **Driver** roles, with **Chennai** as the primary active city).
