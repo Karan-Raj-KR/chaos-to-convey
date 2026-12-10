@@ -2,11 +2,15 @@
 
 Offline-first, adversarial multi-agent flood relief coordination system across **Citizen**, **Coordinator**, and **Driver** roles (Chennai as the primary exercise city).
 
-> **Live Demo:** Placeholder — not yet deployed to a public URL. Run locally with `npm run build && npm run start` and open `/?demo=1` for the isolated Stage Demo exercise.
+> **Quick Start (Stage Demo & Local Live):** Run `npm run build && npm run start` and open `/?demo=1` for the deterministic Stage Demo exercise, or add a `GEMINI_API_KEY` and `COORDINATOR_ACCESS_KEY` to `.env.local` for full live mode.
 
 **Quick Links:** [Product Requirements (`docs/PRD.md`)](docs/PRD.md) · [System Architecture (`docs/ARCHITECTURE.md`)](docs/ARCHITECTURE.md) · [Prompt & Engineering Log (`docs/PROMPT_LOG.md`)](docs/PROMPT_LOG.md)
 
 ---
+
+## Chosen Vertical
+
+**Disaster Response & Emergency Supply-Chain Logistics** (offline-first urban flood relief coordination across **Citizen**, **Coordinator**, and **Driver** roles, with **Chennai** as the primary active city).
 
 ## The Problem
 
@@ -16,14 +20,18 @@ During urban monsoon floods (e.g., Velachery, Adyar, Saidapet, T Nagar in Chenna
 2. **Unsafe Routes & Double-Spent Stock:** Standard AI chat helpers can recommend flooded underpasses or double-allocate scarce medical supplies when multiple coordinators review requests concurrently.
 3. **Zero-Data Driver Dead Zones:** Field convoy drivers lose 4G/5G connectivity and need an error-checked, single-segment SMS brief that decodes completely offline.
 
-## Why Chaos-to-Convoy Is Different from a Chatbot
+## Approach & Logic
 
 - **Save Before AI & Private Citizen Tracking:** Citizen requests persist to SQLite (WAL mode) immediately on submit (`POST /api/incidents`), issuing a reference (`CNV-XXXXXX`) and a bearer tracking link (`/track/[token]`) whose SHA-256 hash is stored server-side.
 - **4-Agent Adversarial Swarm + Hard Server Guards:** `TriageAgent`, `HazardAgent` (live Open-Meteo Chennai weather + optional photo vision + operator road reports), `InventoryAgent` (Guindy `MAA-RELIEF` stock limits), and `DispatchAgent` run with strict Zod validation. Conditional SQLite `BEGIN IMMEDIATE` transactions guarantee single-reservation stock atomicity even under concurrent retries.
 - **Zero Hardcoded Fake AI Responses:** Live Gemini calls run server-side with `10s`/`18s` timeouts. When unconfigured or unavailable, the system degrades transparently to deterministic rule-based triage (`RULES`) or an isolated, clearly labeled Stage Demo exercise (`DEMO`).
 - **Offline 160-Char GSM-7 Driver SMS Codec:** Verified dispatches compress into `<= 160` GSM-7 ASCII characters with a CRC-16/CCITT-FALSE checksum and decode offline at `/driver` with a 7-field packet breakdown.
 
-## Architecture
+## How the Solution Works
+
+1. **Citizen (`/` & `/track/[token]`):** Submits an emergency report via text, Web Speech mic, or audio clip (`/api/audio-triage`) in Tamil, Tanglish, or English with a landmark or optional pin. The request saves before AI runs and produces a private tracker showing plain-language states (`Received`, `Under Review`, `Awaiting Clearance/Supplies`, `Help Assigned`, `On the Way`, `Delivered`) plus allocated vs. remaining pending supplies.
+2. **Coordinator (`/coordinator`):** Views the prioritized incident queue, edits road reports (`CLEAR`, `FLOODED`, `CLOSED`, `UNKNOWN`), optionally attaches a road photo for Gemini Vision analysis, triggers the 4-agent swarm assessment (`/api/coordinator` or `/api/swarm`), and confirms dispatch (atomically reserving warehouse stock) before recording departure and delivery.
+3. **Driver (`/driver`):** Loads `/driver` once before entering flood dead zones, pastes the `<= 160`-char checksummed SMS dispatch string, verifies its CRC-16 integrity, and reads the readable route, priority, cargo, and hazard warning offline.
 
 ```mermaid
 flowchart TD
@@ -57,9 +65,11 @@ src/
 │       ├── warehouse/route.ts         # GET/POST Chennai hub stock ledger
 │       └── weather/route.ts           # GET live Open-Meteo Chennai telemetry
 ├── components/
-│   ├── CitizenIntake.tsx              # Tamil/English/Tanglish SOS form + Web Speech + Stage Demo
+│   ├── CitizenIntake.tsx              # Tamil/English/Tanglish SOS form + Stage Demo launch
+│   ├── VoiceIntakeControls.tsx        # Web Speech + Gemini multimodal audio SOS recording
 │   ├── CitizenTracking.tsx            # Plain-language timeline + assigned vs pending cargo
-│   ├── Coordinator.tsx / IncidentDetail.tsx # Queue, triage overrides, road review, dispatch/hold
+│   ├── Coordinator.tsx / IncidentDetail.tsx # Queue, triage overrides, dispatch/hold
+│   ├── RoadReportEditor.tsx           # Candidate road editor & Gemini Vision photo upload
 │   ├── ReliefMap.tsx                  # Client-only Leaflet OSM dark map + OSRM polylines
 │   ├── DriverDecoder.tsx              # Zero-internet SMS brief & CRC-16 field anatomy
 │   └── ConvoyShell.tsx / CargoList.tsx / client-request.ts
@@ -76,7 +86,8 @@ scripts/
 └── deploy-cloudrun.sh                 # 1-command Google Cloud Run deployment (with Dockerfile)
 tests/
 ├── incidents.test.ts                  # Citizen/Coordinator/Driver lifecycle & SQLite concurrency
-└── swarm.test.ts                      # Validation, SMS codec, vetoes, vision, batch & rate limits
+├── swarm.test.ts                      # Validation, SMS codec, vetoes, vision, batch & rate limits
+└── api-coverage.test.ts               # Auth session, warehouse, multiHub swarm, batch & error paths
 docs/
 ├── PRD.md / ARCHITECTURE.md / PROMPT_LOG.md / TASKS.md / PITCH.md
 ```
@@ -132,9 +143,14 @@ npm run start         # Production server
 - **Capability & Session Isolation:** Citizen tracking tokens and coordinator exercise tokens are SHA-256 hashed at rest and strictly separated; `/coordinator` requires `COORDINATOR_ACCESS_KEY` when outside an exercise link; Leaflet popups construct DOM nodes via `textContent` (no HTML injection).
 - **Accessibility:** Skip-to-content link, semantic `<header>`, `<main>`, `<nav>`, `<aside>`, `<section>`, `<article>` landmarks, `aria-label` / `aria-pressed` / `role="alert"` / `role="status"` attributes, and keyboard `focus-visible` outlines.
 
-## Current Limitations
+## Assumptions & Current Limitations
 
-- **Live Gemini Billing Requirement:** Live `GEMINI` mode requires an active billed `GEMINI_API_KEY`; without one, assessments transparently run in `DEGRADED` (`RULES`) mode or `DEMO` mode.
+- **Assumptions Made:**
+  - **Operator-Verified Road Safety:** Open-Meteo supplies city-level rainfall telemetry, not street-by-street flood depth; `HazardAgent` therefore treats operator road reports (or flagged Stage Demo roads) as authoritative clearance evidence and vetoes unverified/flooded routes rather than claiming live physical passability.
+  - **Manual SMS Carrier Handoff:** This MVP formats, checksums, and decodes the `<= 160`-char GSM-7 SMS packet locally so no external telecom gateway credentials are required; coordinators relay the copied SMS over any phone/radio channel.
+  - **Offline Driver Preload:** Drivers open `/driver` once while online so the client decoder bundle works afterward without mobile internet.
+  - **Single Relief Hub Lifecycle Allocation:** Live citizen incidents allocate one convoy per incident from the primary Chennai warehouse ledger without exposing multi-vehicle GPS telemetry.
+- **Live Gemini Quota Requirement:** Live `GEMINI` mode requires an active `GEMINI_API_KEY` with available quota; without one, assessments transparently run in `DEGRADED` (`RULES`) mode or `DEMO` mode.
 - **Single-Host SQLite Persistence:** `CONVOY_DB_PATH` requires a single shared local/mounted disk volume across serving processes.
 - **Browser Visual Verification:** Automated headless Chrome inspection in this environment was blocked by macOS `DevToolsActivePort` permissions (`EPERM`); API routes, SSR HTML, and SQLite state transitions were verified live via `next start`.
 
